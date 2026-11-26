@@ -1,0 +1,374 @@
+import { datesBetween, occursInWeek, weeksBetween } from '../domain/recurrence.js';
+import {
+  addDays,
+  dayKey,
+  daysBetween,
+  eachDate,
+  isEditableDate,
+  isFutureDay,
+  todayIn,
+  weekKey,
+  weekStart,
+} from '../domain/time.js';
+import { HttpError, badRequest, forbidden, notFound } from '../lib/errors.js';
+
+const MAX_RANGE_DAYS = 62;
+
+const hex = (id) => id.toHexString?.() ?? String(id);
+const iso = (date) => (date ? date.toISOString() : null);
+
+function summarize(instances) {
+  const total = instances.length;
+  const closed = instances.filter((item) => item.status === 'closed').length;
+  const skipped = instances.filter((item) => item.status === 'skipped').length;
+  return { total, closed, skipped, open: total - closed - skipped };
+}
+
+function toTaskView(instance, recurrenceType = null) {
+  return {
+    id: hex(instance._id),
+    seriesId: String(instance.seriesId),
+    date: instance.date,
+    title: instance.title,
+    progress: instance.progress,
+    targetCount: instance.targetCount,
+    status: instance.status,
+    recurrenceType,
+    completedAt: iso(instance.closedAt),
+  };
+}
+
+function toWeekView(instance) {
+  return {
+    id: hex(instance._id),
+    seriesId: String(instance.seriesId),
+    week: instance.week,
+    title: instance.title,
+    status: instance.status,
+    completedAt: iso(instance.completedAt),
+  };
+}
+
+/**
+ * Day service: lazy materialisation plus all reads/writes for a concrete day.
+ * `clock` is injected; the user's time zone decides what "today" means.
+ */
+export function createDayService({
+  series,
+  days,
+  weeks,
+  events = null,
+  clock = () => new Date(),
+  maxRangeDays = MAX_RANGE_DAYS,
+}) {
+  function todayFor(user) {
+    return todayIn(user.timezone ?? 'UTC', clock());
+  }
+
+  async function materialize(user, from, to, { weeksOnly = false } = {}) {
+    const span = daysBetween(from, to) + 1;
+    if (!Number.isFinite(span) || span < 1) {
+      throw new HttpError(400, 'invalid_range', 'Некорректный диапазон дат');
+    }
+    if (span > maxRangeDays) {
+      throw new HttpError(400, 'invalid_range', `Диапазон: не больше ${maxRangeDays} дней`);
+    }
+
+    const now = clock();
+    const registeredOn = user.createdAt ? dayKey(new Date(user.createdAt), user.timezone ?? 'UTC') : null;
+    const active = await series.activeForUser(user._id);
+
+    const dayDocs = [];
+    const weekDocs = [];
+    const weekKeys = weeksBetween(from, to);
+
+    for (const item of active) {
+      if (item.recurrence.type === 'weekly_flexible') {
+        for (const week of weekKeys) {
+          if (!occursInWeek(item, week)) continue;
+          weekDocs.push({
+            userId: user._id,
+            seriesId: item._id,
+            week,
+            title: item.title,
+            status: 'open',
+            completedAt: null,
+            createdAt: now,
+            updatedAt: now,
+          });
+        }
+        continue;
+      }
+
+      if (weeksOnly) continue;
+
+      for (const date of datesBetween(item, from, to)) {
+        if (registeredOn && date < registeredOn) continue;
+        dayDocs.push({
+          userId: user._id,
+          seriesId: item._id,
+          date,
+          title: item.title,
+          targetCount: item.targetCount,
+          progress: 0,
+          status: 'open',
+          closedAt: null,
+          createdAt: now,
+          updatedAt: now,
+        });
+      }
+    }
+
+    if (dayDocs.length > 0) await days.upsertMany(dayDocs);
+    if (weekDocs.length > 0) await weeks.upsertMany(weekDocs);
+  }
+
+  async function materializeWeeks(user, from, to) {
+    await materialize(user, from, to, { weeksOnly: true });
+  }
+
+  async function getDay(user, date) {
+    await materialize(user, date, date);
+
+    const [instances, weekGoals] = await Promise.all([
+      days.findByDay(user._id, date),
+      weeks.findByWeek(user._id, weekKey(date)),
+    ]);
+
+    const seriesDocs = await series.findByIds([...new Set(instances.map((instance) => String(instance.seriesId)))]);
+    const recurrenceBySeries = new Map(seriesDocs.map((doc) => [String(doc._id), doc.recurrence?.type ?? null]));
+
+    const summary = summarize(instances);
+    const today = todayFor(user);
+
+    return {
+      date,
+      today,
+      editable: isEditableDate(date, today),
+      tasks: instances.map((instance) => toTaskView(instance, recurrenceBySeries.get(String(instance.seriesId)))),
+      weeklyGoals: weekGoals.map(toWeekView),
+      summary,
+      isClosed: summary.total > 0 && summary.open === 0,
+    };
+  }
+
+  async function getRange(user, from, to) {
+    await materialize(user, from, to);
+
+    const rows = await days.summaries(user._id, from, to);
+    const byDate = new Map(rows.map((row) => [row._id, row]));
+
+    return eachDate(from, to).map((date) => {
+      const row = byDate.get(date);
+      const total = row?.total ?? 0;
+      const closed = row?.closedCount ?? 0;
+      const skipped = row?.skipped ?? 0;
+      const open = total - closed - skipped;
+
+      return {
+        date,
+        total,
+        closed,
+        skipped,
+        open,
+        status: total === 0 ? 'empty' : open === 0 ? 'closed' : 'open',
+      };
+    });
+  }
+
+  async function getWeek(user, week) {
+    const monday = weekStart(week);
+    if (!monday) throw new HttpError(400, 'invalid_week', 'Неделя в формате YYYY-Www');
+
+    await materializeWeeks(user, monday, addDays(monday, 6));
+
+    const goals = await weeks.findByWeek(user._id, week);
+    const today = todayFor(user);
+
+    return {
+      week,
+      start: monday,
+      end: addDays(monday, 6),
+      today,
+      editable: week === weekKey(today),
+      goals: goals.map(toWeekView),
+    };
+  }
+
+  async function loadOwnedInstance(repo, id, userId) {
+    const instance = await repo.findById(id);
+    if (!instance || String(instance.userId) !== String(userId) || instance.status === 'deleted') {
+      throw notFound('Задание не найдено');
+    }
+    return instance;
+  }
+
+  function assertEditableDay(instance, today) {
+    if (isFutureDay(instance.date, today)) {
+      throw forbidden('Этот день ещё не наступил', 'future_day_readonly');
+    }
+    if (!isEditableDate(instance.date, today)) {
+      throw forbidden('Правка доступна только за сегодня и вчера', 'past_day_readonly');
+    }
+  }
+
+  async function record(instance, type, extra = {}) {
+    if (!events) return;
+    await events.record({
+      userId: instance.userId,
+      seriesId: instance.seriesId,
+      instanceId: instance._id,
+      date: instance.date,
+      week: null,
+      type,
+      ...extra,
+      at: clock(),
+    });
+  }
+
+  async function changeProgress(user, instanceId, delta) {
+    const instance = await loadOwnedInstance(days, instanceId, user._id);
+    const today = todayFor(user);
+    assertEditableDay(instance, today);
+
+    if (!Number.isInteger(delta) || delta === 0) {
+      throw badRequest('validation_error', 'Некорректные данные', [
+        { field: 'delta', message: 'delta должен быть ненулевым целым числом' },
+      ]);
+    }
+
+    const updated = await days.adjustProgress({
+      id: instance._id,
+      userId: user._id,
+      delta,
+      now: clock(),
+    });
+
+    if (!updated) {
+      const current = await days.findById(instance._id);
+      if (!current) throw notFound('Задание не найдено');
+      if (delta > 0 && current.status === 'closed') {
+        throw new HttpError(409, 'already_closed', 'Задание уже закрыто');
+      }
+      return toTaskView(current);
+    }
+
+    const eventType =
+      delta > 0
+        ? updated.status === 'closed'
+          ? 'completed'
+          : 'progress'
+        : instance.status === 'closed'
+          ? 'reopened'
+          : 'progress';
+
+    await record(updated, eventType, { delta });
+    return toTaskView(updated);
+  }
+
+  async function skip(user, instanceId) {
+    const instance = await loadOwnedInstance(days, instanceId, user._id);
+    const today = todayFor(user);
+    assertEditableDay(instance, today);
+
+    if (instance.status === 'closed') {
+      throw new HttpError(409, 'already_closed', 'Задание уже закрыто');
+    }
+    if (instance.status === 'skipped') return toTaskView(instance);
+
+    const updated = await days.updateById(instance._id, { status: 'skipped', updatedAt: clock() });
+    await record(updated, 'skipped');
+    return toTaskView(updated);
+  }
+
+  async function deleteInstance(user, instanceId) {
+    const instance = await loadOwnedInstance(days, instanceId, user._id);
+
+    const today = todayFor(user);
+    if (instance.date < today) {
+      throw forbidden('Удалять можно только сегодняшние и будущие задания', 'past_day_readonly');
+    }
+
+    const seriesDoc = await series.findById(instance.seriesId);
+    await record(instance, 'deleted');
+
+    const updated = await days.markDeleted(instance._id, user._id, clock());
+    if (!updated) throw notFound('Задание не найдено');
+
+    if (seriesDoc?.recurrence?.type === 'once' && seriesDoc.status !== 'stopped') {
+      await series.stop(instance.seriesId, instance.date, clock());
+    }
+  }
+
+  async function unskip(user, instanceId) {
+    const instance = await loadOwnedInstance(days, instanceId, user._id);
+    const today = todayFor(user);
+    assertEditableDay(instance, today);
+
+    if (instance.status !== 'skipped') {
+      throw new HttpError(409, 'not_skipped', 'Задание не было пропущено');
+    }
+
+    const status = instance.progress >= instance.targetCount ? 'closed' : 'open';
+    const updated = await days.updateById(instance._id, {
+      status,
+      closedAt: status === 'closed' ? (instance.closedAt ?? clock()) : null,
+      updatedAt: clock(),
+    });
+    await record(updated, 'unskipped');
+    return toTaskView(updated);
+  }
+
+  async function setWeekStatus(user, instanceId, status) {
+    if (status !== 'closed' && status !== 'open') {
+      throw badRequest('validation_error', 'Некорректные данные', [
+        { field: 'status', message: 'status должен быть "closed" или "open"' },
+      ]);
+    }
+
+    const instance = await loadOwnedInstance(weeks, instanceId, user._id);
+    const today = todayFor(user);
+    const currentWeek = weekKey(today);
+
+    if (instance.week < currentWeek) {
+      throw forbidden('Прошлая неделя — только просмотр', 'past_week_readonly');
+    }
+    if (instance.week > currentWeek) {
+      throw forbidden('Эта неделя ещё не наступила', 'future_week_readonly');
+    }
+
+    const updated = await weeks.updateById(instance._id, {
+      status,
+      completedAt: status === 'closed' ? clock() : null,
+      updatedAt: clock(),
+    });
+
+    if (events) {
+      await events.record({
+        userId: updated.userId,
+        seriesId: updated.seriesId,
+        weekInstanceId: updated._id,
+        week: updated.week,
+        date: null,
+        type: status === 'closed' ? 'completed' : 'reopened',
+        at: clock(),
+      });
+    }
+
+    return toWeekView(updated);
+  }
+
+  return {
+    materialize,
+    materializeWeeks,
+    getDay,
+    getRange,
+    getWeek,
+    changeProgress,
+    skip,
+    unskip,
+    deleteInstance,
+    setWeekStatus,
+    todayFor,
+  };
+}

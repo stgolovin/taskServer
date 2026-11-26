@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Local environment / secrets
+.env
+.env.*
+!.env.example
+
+# Logs and OS cruft
+*.log
+.DS_Store
+
+# Test/coverage output
+coverage/
+
+# Local scratch files
+.tmp/
+.npm-cache/
+
+# Playwright output
+test-results/
+playwright-report/
+blob-report/
+
+# Generated design previews
+docs/assets/

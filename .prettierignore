@@ -1,0 +1,7 @@
+node_modules/
+.npm-cache/
+coverage/
+docs/assets/
+package-lock.json
+.env
+.env.*

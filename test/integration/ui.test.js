@@ -1,0 +1,1107 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { ApiError } from '../../public/lib/api.js';
+import { mountApp } from '../../public/app.js';
+import { fire, flush, flushUntil, loadPage } from '../helpers/dom.js';
+import { adminUser, createFakeApi, ISO, makeDay, regularUser, weekDays } from '../helpers/fake-api.js';
+
+let activeApi = null;
+
+async function settle() {
+  if (activeApi) await flushUntil(() => activeApi.pending() === 0);
+  await flush();
+  if (activeApi) await flushUntil(() => activeApi.pending() === 0);
+}
+
+async function mount({ api, url = 'http://localhost/day/2026-11-22', now } = {}) {
+  activeApi = api;
+  const { doc, window } = loadPage(url);
+  const app = mountApp({ document: doc, window, api, ...(now ? { now } : {}) });
+  await settle();
+  return { doc, window, app };
+}
+
+const submit = (doc, selector) => fire(doc.querySelector(selector), 'submit');
+
+describe('auth screens', () => {
+  it('sends anonymous visitors to login', async () => {
+    const api = createFakeApi({ user: null });
+    const { doc, window } = await mount({ api });
+
+    assert.equal(window.location.pathname, '/login');
+    assert.equal(api.calls.me, 1);
+    assert.equal(doc.getElementById('auth-view').hidden, false);
+    assert.equal(doc.getElementById('day-view').hidden, true);
+  });
+
+  it('logs in and opens the day screen', async () => {
+    const api = createFakeApi({ user: null });
+    const { doc, window } = await mount({ api, url: 'http://localhost/login' });
+
+    doc.getElementById('auth-username').value = 'alice';
+    doc.getElementById('auth-password').value = 'correct horse';
+    submit(doc, '#auth-form');
+    await settle();
+
+    assert.deepEqual(api.calls.login, [['alice', 'correct horse']]);
+    assert.equal(window.location.pathname, '/');
+    assert.equal(doc.getElementById('day-view').hidden, false);
+    assert.equal(api.calls.day.length, 1);
+    assert.equal(doc.getElementById('user-nav').hidden, false);
+    assert.equal(doc.getElementById('nav-username'), null);
+  });
+
+  it('shows a login error', async () => {
+    const api = createFakeApi({
+      user: null,
+      failures: { login: new ApiError('unauthorized', 'Неверный логин или пароль', { status: 401 }) },
+    });
+    const { doc, window } = await mount({ api, url: 'http://localhost/login' });
+
+    doc.getElementById('auth-username').value = 'alice';
+    doc.getElementById('auth-password').value = 'nope';
+    submit(doc, '#auth-form');
+    await settle();
+
+    assert.equal(window.location.pathname, '/login');
+    assert.match(doc.getElementById('auth-error').textContent, /Неверный логин/);
+  });
+
+  it('registers with the chosen time zone', async () => {
+    const api = createFakeApi({ user: null });
+    const { doc, window } = await mount({ api, url: 'http://localhost/register' });
+
+    doc.getElementById('auth-username').value = 'newbie';
+    doc.getElementById('auth-password').value = 'correct horse';
+    doc.getElementById('auth-timezone').value = 'Asia/Saigon';
+    submit(doc, '#auth-form');
+    await settle();
+
+    assert.deepEqual(api.calls.register, [['newbie', 'correct horse', 'Asia/Saigon']]);
+    assert.equal(window.location.pathname, '/');
+  });
+});
+
+describe('day screen', () => {
+  it('renders the week strip, date and counter', async () => {
+    const api = createFakeApi();
+    const { doc } = await mount({ api });
+
+    assert.equal(doc.querySelectorAll('.week-day').length, 7);
+    assert.match(doc.getElementById('day-title').textContent, /22 ноября/);
+    assert.equal(doc.querySelector('.week-day.is-selected').getAttribute('aria-current'), 'date');
+    assert.equal(doc.querySelector('.counter-value').textContent, '1/2');
+    assert.equal(doc.getElementById('day-state').textContent, 'осталось 1');
+  });
+
+  it('increments and decrements the counter', async () => {
+    const api = createFakeApi();
+    const { doc } = await mount({ api });
+
+    doc.querySelector('[data-action=progress][data-delta="1"]').click();
+    await settle();
+
+    assert.deepEqual(api.calls.progress, [['i1', 1]]);
+    assert.equal(doc.getElementById('day-state').textContent, 'день закрыт');
+
+    doc.querySelector('[data-action=progress][data-delta="-1"]').click();
+    await settle();
+    assert.deepEqual(api.calls.progress[1], ['i1', -1]);
+  });
+
+  it('skips a task', async () => {
+    const api = createFakeApi();
+    const { doc } = await mount({ api });
+
+    const skip = doc.querySelector('[data-action=skip]');
+    assert.equal(skip.textContent, '→');
+    assert.equal(skip.title, 'пропустить задание');
+    assert.equal(skip.getAttribute('aria-label'), 'пропустить задание');
+
+    skip.click();
+    await settle();
+
+    assert.deepEqual(api.calls.skip, ['i1']);
+    assert.ok(doc.querySelector('.task.is-skipped'));
+  });
+
+  it('explains the circle action with a tooltip', async () => {
+    const api = createFakeApi({
+      day: makeDay({
+        tasks: [
+          {
+            id: 'i1',
+            seriesId: 's1',
+            title: 'зарядка',
+            progress: 0,
+            targetCount: 1,
+            status: 'open',
+            completedAt: null,
+          },
+        ],
+        summary: { total: 1, closed: 0, skipped: 0, open: 1 },
+      }),
+    });
+    const { doc } = await mount({ api });
+
+    const circle = doc.querySelector('[data-action=toggle]');
+    assert.equal(circle.title, 'отметить выполненным');
+
+    circle.click();
+    await settle();
+
+    const done = doc.querySelector('[data-action=toggle]');
+    assert.equal(done.title, 'выполнено');
+    assert.ok(done.classList.contains('done'));
+  });
+
+  it('stamps the day seal when the day becomes closed', async () => {
+    const api = createFakeApi({ day: makeDay() });
+    const { doc } = await mount({ api });
+
+    assert.ok(doc.getElementById('day-seal').hidden);
+
+    doc.querySelector('[data-action=progress][data-delta="1"]').click();
+    await settle();
+
+    const seal = doc.getElementById('day-seal');
+    assert.equal(seal.hidden, false);
+    assert.ok(seal.classList.contains('is-visible'));
+    assert.match(seal.textContent, /день закрыт/);
+  });
+
+  it('does not stamp when the day is closed by skipping', async () => {
+    const api = createFakeApi({
+      day: makeDay({
+        tasks: [
+          {
+            id: 'i1',
+            seriesId: 's1',
+            title: 'зарядка',
+            progress: 0,
+            targetCount: 1,
+            status: 'open',
+            completedAt: null,
+          },
+        ],
+        summary: { total: 1, closed: 0, skipped: 0, open: 1 },
+      }),
+    });
+    const { doc } = await mount({ api });
+
+    doc.querySelector('[data-action=skip]').click();
+    await settle();
+
+    const day = doc.getElementById('day-state');
+    assert.match(day.textContent, /день закрыт/);
+    assert.ok(doc.getElementById('day-seal').hidden);
+  });
+
+  it('does not stamp an already closed day on load', async () => {
+    const api = createFakeApi({
+      day: makeDay({
+        tasks: [
+          {
+            id: 'i1',
+            seriesId: 's1',
+            title: 'зарядка',
+            progress: 2,
+            targetCount: 2,
+            status: 'closed',
+            completedAt: ISO,
+          },
+        ],
+        summary: { total: 1, closed: 1, skipped: 0, open: 0 },
+        isClosed: true,
+      }),
+    });
+    const { doc } = await mount({ api });
+
+    assert.ok(doc.getElementById('day-seal').hidden);
+  });
+
+  it("deletes today's task after choosing the scope", async () => {
+    const api = createFakeApi();
+    const { doc } = await mount({ api });
+
+    const remove = doc.querySelector('[data-action=delete-request]');
+    assert.equal(remove.textContent, '×');
+    assert.equal(remove.title, 'удалить задание');
+    assert.equal(remove.getAttribute('aria-label'), 'удалить задание');
+
+    remove.click();
+    assert.match(doc.querySelector('[data-action=delete-instance]').textContent, /Только сегодня/);
+    assert.match(doc.querySelector('[data-action=stop-series-from]').textContent, /Вся серия/);
+
+    doc.querySelector('[data-action=delete-instance]').click();
+    await settle();
+
+    assert.deepEqual(api.calls.deleteInstance, ['i1']);
+    assert.equal(doc.querySelector('#day-list .task'), null);
+  });
+
+  it('stops the series from today and removes the task', async () => {
+    const api = createFakeApi();
+    const { doc } = await mount({ api });
+
+    doc.querySelector('[data-action=delete-request]').click();
+    doc.querySelector('[data-action=stop-series-from]').click();
+    await settle();
+
+    assert.deepEqual(api.calls.stopSeriesFrom, [['s1', '2026-11-22']]);
+    assert.equal(doc.querySelector('#day-list .task'), null);
+  });
+
+  it('keeps the add form collapsed until toggled', async () => {
+    const api = createFakeApi();
+    const { doc } = await mount({ api });
+
+    const form = doc.getElementById('add-task');
+    const toggle = doc.getElementById('add-task-toggle');
+
+    assert.ok(form.hidden);
+    assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+
+    toggle.click();
+    assert.equal(form.hidden, false);
+    assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+    assert.equal(doc.activeElement, doc.getElementById('add-title'));
+
+    fire(form, 'keydown', { key: 'Escape' });
+    assert.ok(form.hidden);
+    assert.equal(doc.activeElement, toggle);
+  });
+
+  it('collapses the form after adding and when the date changes', async () => {
+    const api = createFakeApi({ day: makeDay({ tasks: [] }) });
+    const { doc, app } = await mount({ api });
+
+    doc.getElementById('add-task-toggle').click();
+    doc.getElementById('add-title').value = 'зарядка';
+    submit(doc, '#add-task');
+    await settle();
+
+    const form = doc.getElementById('add-task');
+    assert.ok(form.hidden);
+    assert.equal(doc.getElementById('add-task-toggle').getAttribute('aria-expanded'), 'false');
+    assert.equal(doc.getElementById('add-title').value, '');
+
+    doc.getElementById('add-task-toggle').click();
+    await app.navigate('/day/2026-11-23');
+    await settle();
+    assert.ok(doc.getElementById('add-task').hidden);
+  });
+
+  it('creates tasks with repetition rules', async () => {
+    const api = createFakeApi({ day: makeDay({ tasks: [] }) });
+    const { doc } = await mount({ api });
+
+    doc.getElementById('add-title').value = 'зарядка';
+    doc.getElementById('add-target').value = '2';
+    doc.getElementById('add-repeat').value = 'daily';
+    fire(doc.getElementById('add-repeat'), 'change');
+    submit(doc, '#add-task');
+    await settle();
+
+    assert.deepEqual(api.calls.create[0].body, {
+      title: 'зарядка',
+      targetCount: 2,
+      recurrence: { type: 'daily' },
+    });
+    assert.equal(doc.querySelectorAll('#day-list .task').length, 1);
+  });
+
+  it('keeps days older than yesterday read-only', async () => {
+    const api = createFakeApi({
+      day: makeDay({ date: '2026-11-20', editable: false }),
+      week: weekDays(),
+    });
+    const { doc } = await mount({ api, url: 'http://localhost/day/2026-11-20' });
+
+    assert.match(doc.getElementById('day-title').textContent, /20 ноября/);
+    assert.equal(doc.getElementById('past-note').hidden, false);
+    assert.equal(doc.getElementById('add-task-wrap').hidden, true);
+    assert.equal(doc.querySelector('#day-list [data-action]'), null);
+  });
+
+  it('allows editing yesterday and unskipping', async () => {
+    const api = createFakeApi({
+      day: makeDay({
+        date: '2026-11-21',
+        tasks: [{ id: 'i1', seriesId: 's1', title: 'вчерашнее', progress: 0, targetCount: 1, status: 'skipped' }],
+        summary: { total: 1, closed: 0, skipped: 1, open: 0 },
+      }),
+    });
+    const { doc } = await mount({ api, url: 'http://localhost/day/2026-11-21' });
+
+    assert.match(doc.getElementById('past-note').textContent, /Вчерашний день/);
+    assert.equal(doc.getElementById('past-note').hidden, false);
+    assert.equal(doc.getElementById('add-task-wrap').hidden, true);
+
+    const unskip = doc.querySelector('[data-action=unskip]');
+    assert.ok(unskip, 'skipped task can be restored yesterday');
+    unskip.click();
+    await settle();
+
+    assert.deepEqual(api.calls.unskip, ['i1']);
+  });
+
+  it('allows planning future days without marking them', async () => {
+    const api = createFakeApi({ day: makeDay({ date: '2026-11-23', editable: false }) });
+    const { doc } = await mount({ api, url: 'http://localhost/day/2026-11-23' });
+
+    assert.equal(doc.getElementById('past-note').hidden, true);
+    assert.equal(doc.getElementById('add-task-wrap').hidden, false);
+    assert.ok(doc.querySelector('#day-list [data-action=delete-request]'));
+    assert.equal(doc.querySelector('#day-list [data-action=progress]'), null);
+    assert.ok(doc.getElementById('add-title'));
+  });
+
+  it('deletes a future occurrence after choosing the scope', async () => {
+    const api = createFakeApi({
+      day: makeDay({
+        date: '2026-11-23',
+        tasks: [
+          {
+            id: 'i1',
+            seriesId: 's1',
+            title: 'зарядка',
+            progress: 0,
+            targetCount: 1,
+            status: 'open',
+            recurrenceType: 'daily',
+          },
+        ],
+      }),
+    });
+    const { doc } = await mount({ api, url: 'http://localhost/day/2026-11-23' });
+
+    const request = doc.querySelector('[data-action=delete-request]');
+    assert.equal(request.title, 'удалить задание');
+    request.click();
+
+    assert.ok(doc.querySelector('[data-action=delete-instance]'));
+    assert.match(doc.querySelector('[data-action=delete-instance]').textContent, /Только этот день/);
+    assert.match(doc.querySelector('[data-action=stop-series-from]').textContent, /Вся серия/);
+
+    doc.querySelector('[data-action=delete-instance]').click();
+    await settle();
+
+    assert.deepEqual(api.calls.deleteInstance, ['i1']);
+    assert.equal(doc.querySelector('#day-list .task'), null);
+  });
+
+  it('stops the whole series from a future task', async () => {
+    const api = createFakeApi({
+      day: makeDay({
+        date: '2026-11-23',
+        tasks: [
+          {
+            id: 'i1',
+            seriesId: 's1',
+            title: 'зарядка',
+            progress: 0,
+            targetCount: 1,
+            status: 'open',
+            recurrenceType: 'daily',
+          },
+        ],
+      }),
+    });
+    const { doc } = await mount({ api, url: 'http://localhost/day/2026-11-23' });
+
+    doc.querySelector('[data-action=delete-request]').click();
+    doc.querySelector('[data-action=stop-series-from]').click();
+    await settle();
+
+    assert.deepEqual(api.calls.stopSeriesFrom, [['s1', '2026-11-23']]);
+  });
+
+  it('asks once for a one-off future goal and can cancel', async () => {
+    const api = createFakeApi({
+      day: makeDay({
+        date: '2026-11-23',
+        tasks: [
+          {
+            id: 'i1',
+            seriesId: 's1',
+            title: 'разово',
+            progress: 0,
+            targetCount: 1,
+            status: 'open',
+            recurrenceType: 'once',
+          },
+        ],
+      }),
+    });
+    const { doc } = await mount({ api, url: 'http://localhost/day/2026-11-23' });
+
+    doc.querySelector('[data-action=delete-request]').click();
+    assert.equal(doc.querySelector('[data-action=stop-series-from]'), null);
+    assert.match(doc.querySelector('[data-action=delete-instance]').textContent, /Удалить/);
+
+    doc.querySelector('[data-action=cancel-delete]').click();
+    assert.deepEqual(api.calls.deleteInstance, []);
+    assert.ok(doc.querySelector('[data-action=delete-request]'));
+  });
+
+  it('toggles weekly goals', async () => {
+    const api = createFakeApi({
+      day: makeDay({
+        weeklyGoals: [
+          { id: 'w1', seriesId: 'sw', week: '2026-W47', title: 'спортзал', status: 'open', completedAt: null },
+        ],
+      }),
+    });
+    const { doc } = await mount({ api });
+
+    assert.equal(doc.getElementById('weekly-block').hidden, false);
+    doc.querySelector('[data-action=week-toggle]').click();
+    await settle();
+
+    assert.deepEqual(api.calls.weekToggle, [['w1', 'closed']]);
+  });
+
+  it('navigates weeks through the strip', async () => {
+    const api = createFakeApi();
+    const { doc, window } = await mount({ api });
+
+    doc.querySelectorAll('.week-nav')[1].click();
+    await settle();
+
+    assert.equal(window.location.pathname, '/day/2026-11-23');
+  });
+
+  it('shows mutation errors', async () => {
+    const api = createFakeApi({
+      failures: { day: new ApiError('network_error', 'Сервер не отвечает.', { status: 0 }) },
+    });
+    const { doc } = await mount({ api });
+
+    assert.match(doc.getElementById('day-status').textContent, /Сервер не отвечает/);
+  });
+});
+
+describe('profile', () => {
+  it('saves the time zone', async () => {
+    const api = createFakeApi();
+    const { doc, app } = await mount({ api });
+
+    await app.navigate('/profile');
+    await settle();
+
+    doc.getElementById('timezone').value = 'Europe/Berlin';
+    submit(doc, '#timezone-form');
+    await settle();
+
+    assert.deepEqual(api.calls.timezone, ['Europe/Berlin']);
+    assert.match(doc.getElementById('timezone-status').textContent, /сохранён/);
+  });
+
+  it('logs out to the login screen', async () => {
+    const api = createFakeApi();
+    const { doc, window } = await mount({ api });
+
+    doc.getElementById('logout').click();
+    await settle();
+
+    assert.equal(api.calls.logout, 1);
+    assert.equal(window.location.pathname, '/login');
+    assert.equal(doc.getElementById('user-nav').hidden, true);
+  });
+});
+
+describe('self profile', () => {
+  it('links the nav to the own profile and settings', async () => {
+    const api = createFakeApi();
+    const { doc } = await mount({ api });
+
+    const profile = doc.getElementById('nav-profile');
+    const settings = doc.getElementById('nav-settings');
+
+    assert.equal(profile.getAttribute('href'), `/users/${regularUser.id}`);
+    assert.equal(profile.textContent.trim(), 'Профиль');
+    assert.equal(settings.getAttribute('href'), '/profile');
+    assert.equal(settings.textContent.trim(), 'Настройки');
+    assert.equal(doc.getElementById('nav-admin').hidden, true);
+  });
+
+  it('renders own profile and statistics', async () => {
+    const api = createFakeApi();
+    const { doc, window, app } = await mount({ api });
+
+    await app.navigate(`/users/${regularUser.id}`);
+    await settle();
+
+    assert.equal(window.location.pathname, `/users/${regularUser.id}`);
+    assert.equal(doc.getElementById('self-view').hidden, false);
+    assert.match(doc.getElementById('self-content').textContent, /alice/);
+    assert.match(doc.getElementById('self-content').textContent, /Всего задач/);
+    assert.match(doc.getElementById('self-content').textContent, /Неделя/);
+    assert.equal(doc.querySelector('#self-content .admin-calendar'), null);
+    assert.equal(doc.querySelector('#self-content [data-action]'), null);
+    assert.equal(doc.querySelector('#self-content .actions-row'), null);
+    assert.equal(api.calls.meStats, 1);
+  });
+
+  it('redirects a foreign id to the own profile', async () => {
+    const api = createFakeApi();
+    const { doc, window, app } = await mount({ api });
+
+    await app.navigate(`/users/${adminUser.id}`);
+    await settle();
+
+    assert.equal(window.location.pathname, `/users/${regularUser.id}`);
+    assert.match(doc.getElementById('self-content').textContent, /alice/);
+    assert.doesNotMatch(doc.getElementById('self-content').textContent, /boss/);
+    assert.equal(api.calls.meStats, 1);
+  });
+
+  it('redirects an anonymous visitor to login', async () => {
+    const api = createFakeApi({ user: null });
+    const { window, app } = await mount({ api });
+
+    await app.navigate(`/users/${regularUser.id}`);
+    await settle();
+
+    assert.equal(window.location.pathname, '/login');
+  });
+
+  it('lets an admin see the admin link and own profile', async () => {
+    const api = createFakeApi({ user: adminUser, adminUsers: [adminUser] });
+    const { doc, app } = await mount({ api });
+
+    assert.equal(doc.getElementById('nav-admin').hidden, false);
+    assert.equal(doc.getElementById('nav-profile').getAttribute('href'), `/users/${adminUser.id}`);
+
+    await app.navigate(`/users/${adminUser.id}`);
+    await settle();
+
+    assert.match(doc.getElementById('self-content').textContent, /boss/);
+    assert.equal(doc.querySelector('#self-content [data-action]'), null);
+  });
+
+  it('calls the settings screen «Настройки»', async () => {
+    const api = createFakeApi();
+    const { doc, app } = await mount({ api });
+
+    await app.navigate('/profile');
+    await settle();
+
+    assert.equal(doc.getElementById('profile-heading').textContent, 'Настройки');
+    assert.ok(doc.getElementById('password-form'));
+    assert.ok(doc.getElementById('timezone-form'));
+  });
+
+  it('shows a profile API error', async () => {
+    const api = createFakeApi({
+      failures: { meStats: new ApiError('internal_error', 'Нет статистики', { status: 500 }) },
+    });
+    const { doc, app } = await mount({ api });
+
+    await app.navigate(`/users/${regularUser.id}`);
+    await settle();
+
+    assert.match(doc.getElementById('self-status').textContent, /Нет статистики/);
+    assert.equal(doc.getElementById('self-view').hidden, false);
+  });
+});
+
+describe('admin screens', () => {
+  const users = [
+    {
+      ...adminUser,
+      lastActivityAt: ISO,
+      stats: {
+        totalTasks: 1,
+        plannedToday: 1,
+        closedToday: 1,
+        streakDays: 2,
+        closedDays: 12,
+        closedPct: 80,
+        avgPerDay: 0.7,
+        weeklyPlanned: 3,
+        weeklyClosed: 2,
+        weeklyClosedPct: 75,
+        weeklyStreak: 4,
+      },
+    },
+    {
+      ...regularUser,
+      lastActivityAt: ISO,
+      stats: {
+        totalTasks: 4,
+        plannedToday: 5,
+        closedToday: 2,
+        streakDays: 3,
+        closedDays: 9,
+        closedPct: 60,
+        avgPerDay: 1.2,
+        weeklyPlanned: 2,
+        weeklyClosed: 1,
+        weeklyClosedPct: 50,
+        weeklyStreak: 1,
+      },
+    },
+  ];
+
+  it('blocks regular users from the admin area', async () => {
+    const api = createFakeApi();
+    const { window, app } = await mount({ api });
+
+    await app.navigate('/admin');
+    await settle();
+
+    assert.equal(window.location.pathname, '/');
+    assert.equal(api.calls.adminList, 0);
+  });
+
+  it('lists users for an admin', async () => {
+    const api = createFakeApi({ user: adminUser, adminUsers: users });
+    const { doc, app } = await mount({ api });
+
+    await app.navigate('/admin');
+    await settle();
+
+    assert.equal(doc.querySelectorAll('#admin-content tbody tr').length, 2);
+    assert.match(doc.querySelectorAll('#admin-content tbody tr')[1].textContent, /alice/);
+    assert.match(doc.querySelectorAll('#admin-content tbody tr')[1].textContent, /1\/2/);
+    assert.equal(doc.getElementById('nav-admin').hidden, false);
+  });
+
+  it('renders the same users as a table and as cards', async () => {
+    const api = createFakeApi({ user: adminUser, adminUsers: users });
+    const { doc, app } = await mount({ api });
+
+    await app.navigate('/admin');
+    await settle();
+
+    const tableRows = [...doc.querySelectorAll('#admin-content table.users tbody tr')];
+    const cards = [...doc.querySelectorAll('#admin-content .users-cards .user-card')];
+    assert.equal(cards.length, tableRows.length);
+    assert.match(cards[1].textContent, /alice/);
+    assert.match(cards[1].textContent, /1\/2/);
+    assert.equal(doc.querySelectorAll('#new-password').length, 1);
+    assert.ok(doc.getElementById('create-user-password'));
+    assert.equal(doc.querySelector('label[for="create-user-username"]').textContent, 'Новый пользователь');
+  });
+
+  it('renders an empty users state without cards', async () => {
+    const api = createFakeApi({ user: adminUser, adminUsers: [] });
+    const { doc, app } = await mount({ api });
+
+    await app.navigate('/admin');
+    await settle();
+
+    assert.match(doc.querySelector('.empty').textContent, /Пользователей пока нет/);
+    assert.equal(doc.querySelector('.users-cards'), null);
+  });
+
+  it('uses an em dash when a user has no weekly goals', async () => {
+    const stats = { ...users[1].stats, weeklyPlanned: 0, weeklyClosed: 0 };
+    const api = createFakeApi({
+      user: adminUser,
+      adminUsers: [{ ...users[1], stats }],
+    });
+    const { doc, app } = await mount({ api });
+
+    await app.navigate('/admin');
+    await settle();
+
+    const card = doc.querySelector('.users-cards .user-card');
+    assert.match(card.textContent, /—/);
+  });
+
+  it('creates a user from the visible admin form', async () => {
+    const api = createFakeApi({ user: adminUser, adminUsers: users });
+    const { doc, app } = await mount({ api });
+
+    await app.navigate('/admin');
+    await settle();
+
+    const form = doc.getElementById('create-user');
+    form.elements.namedItem('username').value = 'carol';
+    form.elements.namedItem('password').value = 'correct horse';
+    submit(doc, '#create-user');
+    await settle();
+
+    assert.deepEqual(api.calls.adminCreate, [['carol', 'correct horse']]);
+  });
+
+  const calendarDay = {
+    date: '2026-11-22',
+    today: '2026-11-22',
+    editable: false,
+    readOnly: true,
+    tasks: [{ id: 'i1', seriesId: 's1', title: 'почистить зубы', progress: 1, targetCount: 2, status: 'open' }],
+    weeklyGoals: [{ id: 'w1', seriesId: 'sw', week: '2026-W47', title: 'спортзал', status: 'open', completedAt: null }],
+    summary: { total: 1, closed: 0, skipped: 0, open: 1 },
+    isClosed: false,
+  };
+
+  it('renders the read-only calendar in a user card', async () => {
+    const api = createFakeApi({ user: adminUser, adminUsers: users, adminDay: calendarDay });
+    const { doc, app } = await mount({ api });
+
+    await app.navigate(`/admin/users/${regularUser.id}?date=2026-11-22`);
+    await settle();
+
+    assert.match(doc.querySelector('.detail-title').textContent, /alice/);
+    assert.match(doc.querySelector('.admin-calendar .day-title').textContent, /22 ноября/);
+    assert.match(doc.querySelector('.admin-calendar .counter-value').textContent, /1\/2/);
+    assert.match(doc.querySelector('.day-zone').textContent, /UTC · только просмотр/);
+    assert.match(doc.querySelector('.admin-calendar').textContent, /спортзал/);
+    assert.equal(doc.querySelector('.admin-calendar [data-action]'), null);
+    assert.match(doc.querySelector('#admin-content .stats').textContent, /Неделя/);
+    assert.match(doc.querySelector('#admin-content .stats').textContent, /50%/);
+  });
+
+  it('navigates weeks and keeps the date in the URL', async () => {
+    const api = createFakeApi({ user: adminUser, adminUsers: users, adminDay: calendarDay });
+    const { doc, window } = await mount({
+      api,
+      url: `http://localhost/admin/users/${regularUser.id}`,
+      now: () => new Date('2026-11-22T12:00:00.000Z'),
+    });
+    await settle();
+
+    doc.querySelectorAll('.admin-calendar .week-nav')[1].click();
+    await settle();
+
+    assert.equal(window.location.search, '?date=2026-11-23');
+    assert.equal(api.calls.adminDay.at(-1)[1], '2026-11-23');
+  });
+
+  it('defaults to the user today in their time zone', async () => {
+    const api = createFakeApi({
+      user: adminUser,
+      adminUsers: [{ ...users[1], timezone: 'Asia/Saigon' }],
+      adminDay: calendarDay,
+    });
+    await mount({
+      api,
+      url: `http://localhost/admin/users/${regularUser.id}`,
+      now: () => new Date('2026-11-22T17:30:00.000Z'),
+    });
+    await settle();
+
+    assert.equal(api.calls.adminDay.at(-1)[1], '2026-11-23');
+  });
+
+  it('falls back from an invalid date query', async () => {
+    const api = createFakeApi({ user: adminUser, adminUsers: users, adminDay: calendarDay });
+    const { window } = await mount({
+      api,
+      url: `http://localhost/admin/users/${regularUser.id}?date=not-a-date`,
+      now: () => new Date('2026-11-22T12:00:00.000Z'),
+    });
+    await settle();
+
+    assert.equal(window.location.search, '?date=2026-11-22');
+    assert.equal(api.calls.adminDay.at(-1)[1], '2026-11-22');
+  });
+
+  it('shows an empty calendar day and API errors', async () => {
+    const empty = createFakeApi({
+      user: adminUser,
+      adminUsers: users,
+      adminDay: { ...calendarDay, tasks: [], weeklyGoals: [], summary: { total: 0, closed: 0, skipped: 0, open: 0 } },
+    });
+    const emptyMount = await mount({
+      api: empty,
+      url: `http://localhost/admin/users/${regularUser.id}?date=2026-11-22`,
+    });
+    await settle();
+    assert.match(emptyMount.doc.querySelector('.admin-calendar .empty').textContent, /ничего не запланировано/);
+
+    const failing = createFakeApi({
+      user: adminUser,
+      adminUsers: users,
+      failures: { adminDay: new ApiError('internal_error', 'Ошибка календаря', { status: 500 }) },
+    });
+    const failingMount = await mount({
+      api: failing,
+      url: `http://localhost/admin/users/${regularUser.id}?date=2026-11-22`,
+    });
+    await settle();
+    assert.match(failingMount.doc.getElementById('admin-status').textContent, /Ошибка календаря/);
+    assert.ok(failingMount.doc.querySelector('.detail-title'));
+  });
+});
+
+describe('stage A regressions', () => {
+  const stats = {
+    totalTasks: 1,
+    plannedToday: 1,
+    closedToday: 0,
+    streakDays: 0,
+    closedDays: 1,
+    closedPct: 50,
+    avgPerDay: 0.5,
+    weeklyPlanned: 2,
+    weeklyClosed: 1,
+    weeklyClosedPct: 50,
+    weeklyStreak: 0,
+  };
+  const adminList = [
+    { ...adminUser, lastActivityAt: ISO, stats },
+    { ...regularUser, lastActivityAt: ISO, stats },
+  ];
+
+  it('changes the password from the profile', async () => {
+    const api = createFakeApi();
+    const { doc, app } = await mount({ api });
+
+    await app.navigate('/profile');
+    await settle();
+
+    doc.getElementById('current-password').value = 'correct horse';
+    doc.getElementById('new-password').value = 'brand new password';
+    submit(doc, '#password-form');
+    await settle();
+
+    assert.deepEqual(api.calls.password, [['correct horse', 'brand new password']]);
+    assert.match(doc.getElementById('profile-status').textContent, /обновлён/);
+  });
+
+  it('shows an invalid current password error', async () => {
+    const api = createFakeApi({
+      failures: { password: new ApiError('invalid_password', 'Текущий пароль неверен', { status: 401 }) },
+    });
+    const { doc, app } = await mount({ api });
+
+    await app.navigate('/profile');
+    await settle();
+    doc.getElementById('current-password').value = 'wrong';
+    doc.getElementById('new-password').value = 'brand new password';
+    submit(doc, '#password-form');
+    await settle();
+
+    assert.match(doc.getElementById('profile-status').textContent, /неверен/);
+  });
+
+  it('creates a user from the admin form', async () => {
+    const api = createFakeApi({ user: adminUser, adminUsers: adminList });
+    const { doc, app } = await mount({ api });
+
+    await app.navigate('/admin');
+    await settle();
+
+    const form = doc.getElementById('create-user');
+    form.elements.namedItem('username').value = 'carol';
+    form.elements.namedItem('password').value = 'correct horse';
+    submit(doc, '#create-user');
+    await settle();
+
+    assert.deepEqual(api.calls.adminCreate, [['carol', 'correct horse']]);
+    assert.match(doc.getElementById('admin-status').textContent, /создан/);
+  });
+
+  it('disables and enables a user from the card', async () => {
+    const api = createFakeApi({ user: adminUser, adminUsers: adminList });
+    const { doc, app } = await mount({ api });
+
+    await app.navigate(`/admin/users/${regularUser.id}`);
+    await settle();
+
+    doc.querySelector('[data-action=disable]').click();
+    await settle();
+
+    assert.deepEqual(api.calls.adminStatus, [[regularUser.id, 'disabled']]);
+    const enable = doc.querySelector('[data-action=enable]');
+    assert.ok(enable);
+
+    enable.click();
+    await settle();
+    assert.deepEqual(api.calls.adminStatus[1], [regularUser.id, 'active']);
+  });
+
+  it('reveals repetition fields conditionally', async () => {
+    const api = createFakeApi();
+    const { doc } = await mount({ api });
+
+    const repeat = doc.getElementById('add-repeat');
+    const weekday = doc.querySelector('[data-field=weekly]');
+    const interval = doc.querySelector('[data-field=every_n_days]');
+    const end = doc.querySelector('[data-field=end]');
+
+    repeat.value = 'weekly';
+    fire(repeat, 'change');
+    assert.equal(weekday.hidden, false);
+    assert.equal(interval.hidden, true);
+
+    repeat.value = 'every_n_days';
+    fire(repeat, 'change');
+    assert.equal(interval.hidden, false);
+    assert.equal(weekday.hidden, true);
+
+    repeat.value = 'once';
+    fire(repeat, 'change');
+    assert.equal(end.hidden, true);
+  });
+
+  it('redirects to login when a day request loses the session', async () => {
+    const api = createFakeApi({ failures: { day: new ApiError('unauthorized', 'Требуется вход', { status: 401 }) } });
+    const { window } = await mount({ api });
+
+    assert.equal(window.location.pathname, '/login');
+  });
+});
+
+describe('screen guards and error states', () => {
+  it('redirects an authenticated user away from login and register', async () => {
+    const api = createFakeApi();
+    const { window, app } = await mount({ api });
+
+    await app.navigate('/login');
+    await settle();
+    assert.equal(window.location.pathname, '/');
+
+    await app.navigate('/register');
+    await settle();
+    assert.equal(window.location.pathname, '/');
+  });
+
+  it('redirects invalid dates and unknown routes to the day view', async () => {
+    const api = createFakeApi();
+    const { window, app } = await mount({ api });
+
+    await app.navigate('/day/2026-02-30');
+    await settle();
+    assert.equal(window.location.pathname, '/');
+
+    await app.navigate('/nope');
+    await settle();
+    assert.equal(window.location.pathname, '/');
+  });
+
+  it('shows an admin list error', async () => {
+    const api = createFakeApi({
+      user: adminUser,
+      failures: { adminList: new ApiError('internal_error', 'Нет списка', { status: 500 }) },
+    });
+    const { doc, app } = await mount({ api });
+
+    await app.navigate('/admin');
+    await settle();
+
+    assert.match(doc.getElementById('admin-status').textContent, /Нет списка/);
+  });
+
+  it('shows admin create and status errors', async () => {
+    const api = createFakeApi({
+      user: adminUser,
+      adminUsers: [{ ...regularUser, stats: {} }],
+      failures: {
+        adminCreate: new ApiError('username_taken', 'Имя занято', { status: 409 }),
+        adminStatus: new ApiError('internal_error', 'Не отключился', { status: 500 }),
+      },
+    });
+    const { doc, app } = await mount({ api });
+
+    await app.navigate('/admin');
+    await settle();
+    const form = doc.getElementById('create-user');
+    form.elements.namedItem('username').value = 'carol';
+    form.elements.namedItem('password').value = 'correct horse';
+    submit(doc, '#create-user');
+    await settle();
+    assert.match(doc.getElementById('admin-status').textContent, /Имя занято/);
+
+    await app.navigate(`/admin/users/${regularUser.id}`);
+    await settle();
+    doc.querySelector('[data-action=disable]').click();
+    await settle();
+    assert.match(doc.getElementById('admin-status').textContent, /Не отключился/);
+  });
+
+  it('shows a time zone error and logs out when the password session expires', async () => {
+    const timezoneApi = createFakeApi({
+      failures: { timezone: new ApiError('internal_error', 'Пояс не сохранён', { status: 500 }) },
+    });
+    const first = await mount({ api: timezoneApi });
+    await first.app.navigate('/profile');
+    await settle();
+    first.doc.getElementById('timezone').value = 'Europe/Berlin';
+    submit(first.doc, '#timezone-form');
+    await settle();
+    assert.match(first.doc.getElementById('timezone-status').textContent, /Пояс не сохранён/);
+
+    const passwordApi = createFakeApi({
+      failures: { password: new ApiError('unauthorized', 'Требуется вход', { status: 401 }) },
+    });
+    const second = await mount({ api: passwordApi });
+    await second.app.navigate('/profile');
+    await settle();
+    second.doc.getElementById('current-password').value = 'correct horse';
+    second.doc.getElementById('new-password').value = 'brand new password';
+    submit(second.doc, '#password-form');
+    await settle();
+    assert.equal(second.window.location.pathname, '/login');
+  });
+
+  it('logs out locally even when the API fails', async () => {
+    const api = createFakeApi({ failures: { logout: new ApiError('network_error', 'Сеть', { status: 0 }) } });
+    const { doc, window } = await mount({ api });
+
+    doc.getElementById('logout').click();
+    await settle();
+
+    assert.equal(api.calls.logout, 1);
+    assert.equal(window.location.pathname, '/login');
+  });
+
+  it('handles unauthorized day mutations and add-task failures', async () => {
+    const mutationApi = createFakeApi({
+      failures: { progress: new ApiError('unauthorized', 'Требуется вход', { status: 401 }) },
+    });
+    const first = await mount({ api: mutationApi });
+    first.doc.querySelector('[data-action=progress][data-delta="1"]').click();
+    await settle();
+    assert.equal(first.window.location.pathname, '/login');
+
+    const addApi = createFakeApi({
+      failures: { createTask: new ApiError('internal_error', 'Не добавилось', { status: 500 }) },
+    });
+    const second = await mount({ api: addApi });
+    second.doc.getElementById('add-task-toggle').click();
+    second.doc.getElementById('add-title').value = 'зарядка';
+    submit(second.doc, '#add-task');
+    await settle();
+    assert.match(second.doc.getElementById('add-task-error').textContent, /Не добавилось/);
+    assert.equal(second.doc.getElementById('add-task-error').hidden, false);
+    assert.equal(second.doc.getElementById('day-status').textContent, '');
+  });
+
+  it('clears the add error after a successful retry', async () => {
+    const failures = { createTask: new ApiError('internal_error', 'Не добавилось', { status: 500 }) };
+    const api = createFakeApi({ failures });
+    const { doc } = await mount({ api });
+
+    doc.getElementById('add-task-toggle').click();
+    doc.getElementById('add-title').value = 'зарядка';
+    submit(doc, '#add-task');
+    await settle();
+
+    const error = doc.getElementById('add-task-error');
+    assert.equal(error.hidden, false);
+
+    delete failures.createTask;
+    submit(doc, '#add-task');
+    await settle();
+
+    assert.equal(error.hidden, true);
+    assert.equal(doc.getElementById('add-task').hidden, true);
+    assert.equal(api.calls.create.length, 2);
+  });
+
+  it('falls back to UTC when the self profile has no time zone', async () => {
+    const api = createFakeApi({ user: { ...regularUser, timezone: undefined } });
+    const { doc, app } = await mount({ api });
+
+    await app.navigate(`/users/${regularUser.id}`);
+    await settle();
+
+    assert.match(doc.getElementById('self-content').textContent, /UTC/);
+  });
+});

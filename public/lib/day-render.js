@@ -1,0 +1,283 @@
+import { addDays, formatDay, formatWeekday } from './dates.js';
+import { el } from './dom.js';
+
+export function capitalizeDay(date) {
+  const label = formatDay(date);
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+export function dayStateText({ loading, summary, isClosed }) {
+  if (loading) return 'Загрузка…';
+  if (!summary || summary.total === 0) return 'нет заданий';
+  if (isClosed) return 'день закрыт';
+  return `осталось ${summary.open}`;
+}
+
+/**
+ * Seven-day strip. `hrefFor(date)` lets the caller build either
+ * `/day/:date` (user) or `/admin/users/:id?date=:date` (admin).
+ * Returns a fragment so it can live inside an existing <nav>.
+ */
+export function renderWeekStrip(doc, { weekDays, selected, today, hrefFor, todayHref }) {
+  if (!weekDays || weekDays.length === 0) return doc.createDocumentFragment();
+
+  const first = weekDays[0].date;
+  const grid = el(
+    doc,
+    'div',
+    { class: 'week-days' },
+    ...weekDays.map((day) => {
+      const classes = ['week-day'];
+      if (day.status === 'closed') classes.push('is-closed');
+      if (day.status === 'open') classes.push('is-open');
+      if (day.date === today) classes.push('is-today');
+      if (day.date === selected) classes.push('is-selected');
+
+      return el(
+        doc,
+        'a',
+        {
+          class: classes.join(' '),
+          href: hrefFor(day.date),
+          'data-nav': true,
+          'aria-current': day.date === selected ? 'date' : null,
+          'aria-label': `${formatDay(day.date)}: ${
+            day.status === 'closed' ? 'закрыт' : day.status === 'open' ? `осталось ${day.open}` : 'нет заданий'
+          }`,
+        },
+        el(doc, 'span', { class: 'week-day-name', text: formatWeekday(day.date) }),
+        el(doc, 'span', { class: 'week-day-number', text: String(Number(day.date.slice(8, 10))) }),
+        el(doc, 'span', { class: 'week-day-dot', 'aria-hidden': 'true' }),
+      );
+    }),
+  );
+
+  const fragment = doc.createDocumentFragment();
+  fragment.append(
+    el(doc, 'a', {
+      class: 'week-nav is-prev',
+      href: hrefFor(addDays(first, -7)),
+      'data-nav': true,
+      'aria-label': 'Предыдущая неделя',
+      text: '←',
+    }),
+    grid,
+    el(doc, 'a', {
+      class: 'week-nav is-next',
+      href: hrefFor(addDays(first, 7)),
+      'data-nav': true,
+      'aria-label': 'Следующая неделя',
+      text: '→',
+    }),
+    el(doc, 'a', {
+      class: 'week-today',
+      href: todayHref ?? hrefFor(today),
+      'data-nav': true,
+      text: 'Сегодня',
+    }),
+  );
+  return fragment;
+}
+
+function controlFor(doc, task, editable) {
+  if (!editable) {
+    if (task.targetCount === 1) {
+      return el(doc, 'span', {
+        class: `check static${task.status === 'closed' ? ' done' : ''}`,
+        title: task.status === 'closed' ? 'выполнено' : 'не выполнено',
+        'aria-hidden': 'true',
+      });
+    }
+    return el(doc, 'span', { class: 'counter-value', text: `${task.progress}/${task.targetCount}` });
+  }
+
+  if (task.targetCount === 1) {
+    const closed = task.status === 'closed';
+    return el(doc, 'button', {
+      type: 'button',
+      class: `check check-button${closed ? ' done' : ''}`,
+      'data-action': 'toggle',
+      'data-status': task.status,
+      'aria-pressed': closed ? 'true' : 'false',
+      title: closed ? 'выполнено' : 'отметить выполненным',
+      'aria-label': closed ? `Переоткрыть «${task.title}»` : `Отметить «${task.title}»`,
+    });
+  }
+
+  return el(
+    doc,
+    'div',
+    { class: 'counter' },
+    el(doc, 'button', {
+      type: 'button',
+      class: 'counter-btn',
+      'data-action': 'progress',
+      'data-delta': '-1',
+      disabled: task.progress <= 0,
+      'aria-label': 'Минус одно выполнение',
+      text: '−',
+    }),
+    el(doc, 'span', { class: 'counter-value', text: `${task.progress}/${task.targetCount}` }),
+    el(doc, 'button', {
+      type: 'button',
+      class: 'counter-btn',
+      'data-action': 'progress',
+      'data-delta': '1',
+      disabled: task.status === 'closed',
+      'aria-label': 'Плюс одно выполнение',
+      text: '+',
+    }),
+  );
+}
+
+function deleteControls(doc, task, { deletingTaskId, today }) {
+  if (deletingTaskId !== task.id) return null;
+
+  const actions = el(doc, 'div', { class: 'actions' });
+
+  if (task.recurrenceType === 'once') {
+    actions.append(
+      el(doc, 'button', { type: 'button', class: 'action danger', 'data-action': 'delete-instance', text: 'Удалить' }),
+      el(doc, 'button', { type: 'button', class: 'action', 'data-action': 'cancel-delete', text: 'Отмена' }),
+    );
+    return actions;
+  }
+
+  actions.append(
+    el(doc, 'button', {
+      type: 'button',
+      class: 'action danger',
+      'data-action': 'delete-instance',
+      text: today ? 'Только сегодня' : 'Только этот день',
+    }),
+    el(doc, 'button', { type: 'button', class: 'action danger', 'data-action': 'stop-series-from', text: 'Вся серия' }),
+    el(doc, 'button', { type: 'button', class: 'action', 'data-action': 'cancel-delete', text: 'Отмена' }),
+  );
+  return actions;
+}
+
+function deleteButton(doc) {
+  return el(doc, 'button', {
+    type: 'button',
+    class: 'action icon',
+    'data-action': 'delete-request',
+    title: 'удалить задание',
+    'aria-label': 'удалить задание',
+    text: '×',
+  });
+}
+
+export function renderTaskRow(
+  doc,
+  task,
+  { editable = false, future = false, deletable = false, deletingTaskId = null, today = false } = {},
+) {
+  const item = el(doc, 'li', {
+    class: ['task', task.status === 'closed' ? 'is-done' : '', task.status === 'skipped' ? 'is-skipped' : '']
+      .filter(Boolean)
+      .join(' '),
+    dataset: { taskId: task.id, seriesId: task.seriesId },
+  });
+
+  item.append(controlFor(doc, task, editable));
+  item.append(el(doc, 'span', { class: 'title', text: task.title }));
+
+  const deleting = deletingTaskId === task.id;
+
+  if (task.status === 'skipped') {
+    item.append(el(doc, 'span', { class: 'muted small', text: 'пропущено' }));
+
+    const actions = deleting
+      ? deleteControls(doc, task, { deletingTaskId, today })
+      : deletable || editable
+        ? el(
+            doc,
+            'div',
+            { class: 'actions' },
+            editable
+              ? el(doc, 'button', { type: 'button', class: 'action', 'data-action': 'unskip', text: 'Вернуть' })
+              : null,
+            deletable ? deleteButton(doc) : null,
+          )
+        : null;
+
+    if (actions) item.append(actions);
+    return item;
+  }
+
+  if (!future && !editable) {
+    item.append(
+      el(doc, 'span', {
+        class: 'muted small',
+        text: task.status === 'closed' ? 'выполнено' : `осталось ${task.targetCount - task.progress}`,
+      }),
+    );
+    return item;
+  }
+
+  let actions;
+  if (deleting) {
+    actions = deleteControls(doc, task, { deletingTaskId, today });
+  } else if (future) {
+    actions = deletable ? el(doc, 'div', { class: 'actions' }, deleteButton(doc)) : null;
+  } else {
+    actions = el(
+      doc,
+      'div',
+      { class: 'actions' },
+      task.status === 'open'
+        ? el(doc, 'button', {
+            type: 'button',
+            class: 'action icon',
+            'data-action': 'skip',
+            title: 'пропустить задание',
+            'aria-label': 'пропустить задание',
+            text: '→',
+          })
+        : null,
+      deletable ? deleteButton(doc) : null,
+    );
+  }
+
+  if (actions) item.append(actions);
+  return item;
+}
+
+export function renderWeeklyGoalRow(doc, goal, { editable = false } = {}) {
+  const closed = goal.status === 'closed';
+  const check = editable
+    ? el(doc, 'button', {
+        type: 'button',
+        class: `check check-button${closed ? ' done' : ''}`,
+        'data-action': 'week-toggle',
+        'data-status': goal.status,
+        'aria-pressed': closed ? 'true' : 'false',
+        'aria-label': goal.title,
+      })
+    : el(doc, 'span', { class: `check static${closed ? ' done' : ''}`, 'aria-hidden': 'true' });
+
+  return el(
+    doc,
+    'li',
+    { class: `task${closed ? ' is-done' : ''}`, dataset: { weekId: goal.id } },
+    check,
+    el(doc, 'span', { class: 'title', text: goal.title }),
+    el(doc, 'span', {
+      class: 'muted small',
+      text: closed ? 'на неделе сделано' : 'цель недели',
+    }),
+  );
+}
+
+export function renderDayHeader(doc, { date, stateText, timeZone, readOnly = false }) {
+  return el(
+    doc,
+    'div',
+    { class: 'day-head' },
+    el(doc, 'h3', { class: 'day-title', text: capitalizeDay(date) }),
+    el(doc, 'p', { class: 'day-state', text: stateText }),
+    timeZone
+      ? el(doc, 'p', { class: 'meta day-zone', text: `${timeZone}${readOnly ? ' · только просмотр' : ''}` })
+      : null,
+  );
+}

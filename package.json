@@ -1,0 +1,38 @@
+{
+  "name": "task-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Simple MongoDB-backed task management API",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "dev": "node --watch --env-file-if-exists=.env src/server.js",
+    "test": "node --env-file-if-exists=.env --test \"test/**/*.test.js\"",
+    "test:coverage": "node --env-file-if-exists=.env --test --experimental-test-coverage --test-coverage-lines=95 --test-coverage-branches=85 --test-coverage-functions=90 \"test/**/*.test.js\"",
+    "test:mobile": "playwright test",
+    "test:mobile:ui": "playwright test --ui",
+    "test:all": "npm test && npm run test:mobile",
+    "mongo:up": "docker compose up -d mongo",
+    "mongo:down": "docker compose down",
+    "db:wipe": "node --env-file-if-exists=.env scripts/db-wipe.js",
+    "lint": "eslint .",
+    "format": "prettier --write \"src/**/*.js\" \"public/**/*.{js,css,html}\" \"test/**/*.js\" \"scripts/**/*.js\" \"playwright.config.js\"",
+    "format:check": "prettier --check \"src/**/*.js\" \"public/**/*.{js,css,html}\" \"test/**/*.js\" \"scripts/**/*.js\" \"playwright.config.js\""
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "mongodb": "^7.9.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.1",
+    "eslint": "^10.15.0",
+    "globals": "^17.14.0",
+    "jsdom": "^29.1.1",
+    "prettier": "^3.10.1",
+    "supertest": "^7.3.2"
+  }
+}

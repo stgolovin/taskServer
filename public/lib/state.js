@@ -1,0 +1,155 @@
+/** Root state: three slices, each with its own pure reducer. */
+
+export const initialAuth = Object.freeze({ status: 'unknown', user: null, error: null, pending: false });
+
+export const initialAdmin = Object.freeze({
+  users: [],
+  total: 0,
+  loading: false,
+  error: null,
+  user: null,
+  calendar: null,
+  calendarLoading: false,
+  calendarError: null,
+});
+
+export const initialProfile = Object.freeze({
+  user: null,
+  stats: null,
+  loading: false,
+  error: null,
+});
+
+export const initialDay = Object.freeze({
+  date: null,
+  today: null,
+  editable: false,
+  canPlan: false,
+  tasks: [],
+  weeklyGoals: [],
+  summary: { total: 0, closed: 0, skipped: 0, open: 0 },
+  isClosed: false,
+  weekDays: [],
+  weekStart: null,
+  weekEnd: null,
+  weekEditable: false,
+  loading: false,
+  error: null,
+  errorScope: null,
+});
+
+export const initialState = Object.freeze({
+  auth: initialAuth,
+  day: initialDay,
+  profile: initialProfile,
+  admin: initialAdmin,
+});
+
+export function authReducer(state = initialAuth, action) {
+  switch (action.type) {
+    case 'auth/pending':
+      return { ...state, pending: true, error: null };
+    case 'auth/setUser':
+      return { status: 'authenticated', user: action.user, error: null, pending: false };
+    case 'auth/clear':
+      return { ...initialAuth, status: 'anonymous' };
+    case 'auth/setError':
+      return { ...state, pending: false, error: action.error };
+    case 'auth/clearError':
+      return { ...state, error: null };
+    default:
+      return state;
+  }
+}
+
+export function dayReducer(state = initialDay, action) {
+  switch (action.type) {
+    case 'day/loadStarted':
+      return { ...state, loading: true, error: null, errorScope: null };
+    case 'day/loaded':
+      return {
+        ...state,
+        ...action.day,
+        weekDays: action.weekDays,
+        weekEditable: action.weekEditable,
+        weekStart: action.weekDays[0]?.date ?? null,
+        weekEnd: action.weekDays[action.weekDays.length - 1]?.date ?? null,
+        loading: false,
+        error: null,
+        errorScope: null,
+      };
+    case 'day/loadFailed':
+      return { ...state, loading: false, error: action.error, errorScope: 'page' };
+    case 'day/setError':
+      return { ...state, error: action.error, errorScope: action.scope ?? 'page' };
+    case 'day/clearError':
+      return { ...state, error: null, errorScope: null };
+    default:
+      return state;
+  }
+}
+
+export function profileReducer(state = initialProfile, action) {
+  switch (action.type) {
+    case 'profile/loadStarted':
+      return { ...state, loading: true, error: null };
+    case 'profile/loaded':
+      return { ...state, loading: false, error: null, user: action.user, stats: action.stats };
+    case 'profile/loadFailed':
+      return { ...state, loading: false, error: action.error };
+    default:
+      return state;
+  }
+}
+
+export function adminReducer(state = initialAdmin, action) {
+  switch (action.type) {
+    case 'admin/loadStarted':
+      return { ...state, loading: true, error: null };
+    case 'admin/loaded':
+      return { ...state, loading: false, error: null, users: action.users, total: action.total };
+    case 'admin/loadFailed':
+      return { ...state, loading: false, error: action.error };
+    case 'admin/userLoaded':
+      return { ...state, loading: false, error: null, user: action.user };
+    case 'admin/calendarStarted':
+      return { ...state, calendarLoading: true, calendarError: null };
+    case 'admin/calendarLoaded':
+      return { ...state, calendarLoading: false, calendarError: null, calendar: action.calendar };
+    case 'admin/calendarFailed':
+      return { ...state, calendarLoading: false, calendarError: action.error };
+    case 'admin/clear':
+      return { ...initialAdmin };
+    default:
+      return state;
+  }
+}
+
+export function rootReducer(state = initialState, action) {
+  const auth = authReducer(state.auth, action);
+  const day = dayReducer(state.day, action);
+  const profile = profileReducer(state.profile, action);
+  const admin = adminReducer(state.admin, action);
+
+  if (auth === state.auth && day === state.day && profile === state.profile && admin === state.admin) return state;
+  return { auth, day, profile, admin };
+}
+
+export function createStore(reduce, initial = initialState) {
+  let state = initial;
+  const listeners = new Set();
+
+  return {
+    getState: () => state,
+    dispatch(action) {
+      const next = reduce(state, action);
+      if (next === state) return;
+      state = next;
+      for (const listener of listeners) listener(state);
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}

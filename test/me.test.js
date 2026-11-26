@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict';
+import { after, beforeEach, describe, it } from 'node:test';
+import request from 'supertest';
+
+process.env.API_KEY = 'test-api-key';
+process.env.MONGODB_DB = 'me_test';
+process.env.LOG_LEVEL = 'error';
+
+const { createTestServer } = await import('./helpers/server.js');
+
+const server = await createTestServer({ dbName: 'me_test' });
+const { app } = server;
+const skipReason = server.skipReason;
+
+describe('self statistics API', { skip: skipReason }, () => {
+  beforeEach(() => server.reset());
+  after(() => server.close());
+
+  it('requires a session', async () => {
+    const res = await request(app).get('/api/me/stats').expect(401);
+    assert.equal(res.body.error.code, 'unauthorized');
+  });
+
+  it('returns the signed-in user with statistics and no secrets', async () => {
+    const alice = await server.createUser('alice', { timezone: 'Asia/Saigon' });
+    const agent = await server.loginAs('alice');
+
+    const res = await agent.get('/api/me/stats').expect(200);
+    const { user, stats } = res.body.data;
+
+    assert.equal(user.id, String(alice._id));
+    assert.equal(user.username, 'alice');
+    assert.equal(user.timezone, 'Asia/Saigon');
+    assert.equal('passwordHash' in user, false);
+    assert.equal('passwordHash' in res.body.data, false);
+
+    for (const field of [
+      'totalTasks',
+      'plannedToday',
+      'closedToday',
+      'streakDays',
+      'closedDays',
+      'closedPct',
+      'avgPerDay',
+      'weeklyPlanned',
+      'weeklyClosed',
+      'weeklyClosedPct',
+      'weeklyStreak',
+    ]) {
+      assert.ok(field in stats, `missing stats.${field}`);
+    }
+  });
+
+  it('ignores a foreign userId in the query', async () => {
+    await server.createUser('alice');
+    const bob = await server.createUser('bob');
+    const agent = await server.loginAs('alice');
+
+    const res = await agent.get(`/api/me/stats?userId=${bob._id}`).expect(200);
+    assert.equal(res.body.data.user.username, 'alice');
+  });
+
+  it('works for an admin without exposing other users', async () => {
+    await server.createUser('boss', { role: 'admin' });
+    const agent = await server.loginAs('boss');
+
+    const res = await agent.get('/api/me/stats').expect(200);
+    assert.equal(res.body.data.user.role, 'admin');
+    assert.equal(res.body.data.user.username, 'boss');
+  });
+
+  it('rejects the service key without a session', async () => {
+    await request(app).get('/api/me/stats').set('x-api-key', server.config.apiKey).expect(401);
+  });
+});

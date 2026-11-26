@@ -1,0 +1,381 @@
+import { capitalizeDay, dayStateText, renderTaskRow, renderWeekStrip, renderWeeklyGoalRow } from './day-render.js';
+import { el } from './dom.js';
+
+const REPEAT_OPTIONS = [
+  ['once', 'один раз'],
+  ['daily', 'каждый день'],
+  ['weekly', 'каждую неделю'],
+  ['every_n_days', 'каждые N дней'],
+  ['weekly_flexible', 'раз в неделю'],
+];
+
+const WEEKDAYS = ['понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота', 'воскресенье'];
+
+function option(doc, value, label) {
+  return el(doc, 'option', { value, text: label });
+}
+
+export function createDayView(doc, handlers = {}) {
+  const strip = doc.getElementById('week-strip');
+  const title = doc.getElementById('day-title');
+  const stateText = doc.getElementById('day-state');
+  const status = doc.getElementById('day-status');
+  const list = doc.getElementById('day-list');
+  const weeklyBlock = doc.getElementById('weekly-block');
+  const weeklyList = doc.getElementById('weekly-list');
+  const formWrap = doc.getElementById('add-task-wrap');
+  const pastNote = doc.getElementById('past-note');
+  const seal = doc.getElementById('day-seal');
+
+  let lastState = null;
+  let renderedDate = null;
+  let form = null;
+  let formError = null;
+  let toggle = null;
+  let formOpen = false;
+  let deleteTaskId = null;
+  let lastDate = null;
+  let lastClosed = null;
+  let sealTimer = null;
+
+  function celebrate() {
+    if (!seal) return;
+    if (sealTimer) clearTimeout(sealTimer);
+    seal.hidden = false;
+    seal.classList.remove('is-visible');
+    void seal.offsetWidth;
+    seal.classList.add('is-visible');
+    sealTimer = setTimeout(() => {
+      seal.hidden = true;
+      seal.classList.remove('is-visible');
+      sealTimer = null;
+    }, 1_600);
+    sealTimer.unref?.();
+  }
+
+  function openForm() {
+    if (!form || !toggle) return;
+    formOpen = true;
+    form.hidden = false;
+    toggle.setAttribute('aria-expanded', 'true');
+    doc.getElementById('add-title')?.focus();
+  }
+
+  function closeForm({ focus = true } = {}) {
+    if (!form || !toggle) return;
+    formOpen = false;
+    form.hidden = true;
+    toggle.setAttribute('aria-expanded', 'false');
+    if (focus) toggle.focus();
+  }
+
+  function renderForm(date) {
+    const titleInput = el(doc, 'input', {
+      id: 'add-title',
+      type: 'text',
+      maxlength: '200',
+      placeholder: 'Новое задание',
+      'aria-label': 'Название задания',
+      required: true,
+    });
+
+    const target = el(doc, 'input', {
+      id: 'add-target',
+      type: 'number',
+      inputmode: 'numeric',
+      min: '1',
+      max: '10',
+      value: '1',
+      'aria-label': 'Сколько раз выполнить',
+    });
+
+    const repeat = el(
+      doc,
+      'select',
+      { id: 'add-repeat', 'aria-label': 'Повторение' },
+      ...REPEAT_OPTIONS.map(([value, label]) => option(doc, value, label)),
+    );
+
+    const weekday = el(
+      doc,
+      'select',
+      { id: 'add-weekday', 'aria-label': 'День недели' },
+      ...WEEKDAYS.map((label, index) => option(doc, String(index), label)),
+    );
+
+    const interval = el(doc, 'input', {
+      id: 'add-interval',
+      type: 'number',
+      inputmode: 'numeric',
+      min: '2',
+      max: '365',
+      value: '3',
+      'aria-label': 'Интервал в днях',
+    });
+
+    const endDate = el(doc, 'input', { id: 'add-end-date', type: 'date', 'aria-label': 'Окончание серии' });
+    const endCount = el(doc, 'input', {
+      id: 'add-end-count',
+      type: 'number',
+      inputmode: 'numeric',
+      min: '1',
+      max: '1000',
+      placeholder: 'N повторов',
+      'aria-label': 'Число повторов',
+    });
+
+    const weekdayField = el(
+      doc,
+      'label',
+      { class: 'form-field', dataset: { field: 'weekly' } },
+      'День недели',
+      weekday,
+    );
+    const intervalField = el(
+      doc,
+      'label',
+      { class: 'form-field', dataset: { field: 'every_n_days' } },
+      'Каждые',
+      interval,
+      'дней',
+    );
+    const endField = el(
+      doc,
+      'fieldset',
+      { class: 'form-field end-field', dataset: { field: 'end' } },
+      el(doc, 'legend', { text: 'Окончание (необязательно)' }),
+      el(doc, 'label', { class: 'form-field' }, 'до даты', endDate),
+      el(doc, 'label', { class: 'form-field' }, 'или после', endCount, 'раз'),
+    );
+
+    formError = el(doc, 'p', {
+      id: 'add-task-error',
+      class: 'form-error',
+      role: 'alert',
+      hidden: true,
+    });
+
+    const formEl = el(
+      doc,
+      'form',
+      { id: 'add-task', class: 'add-form', autocomplete: 'off' },
+      el(doc, 'label', { class: 'form-field grow' }, 'Задание', titleInput),
+      el(doc, 'label', { class: 'form-field small-field' }, 'Цель', target),
+      el(doc, 'label', { class: 'form-field' }, 'Повторение', repeat),
+      weekdayField,
+      intervalField,
+      endField,
+      formError,
+      el(doc, 'button', {
+        type: 'submit',
+        class: 'btn btn-ink',
+        'aria-describedby': 'add-task-error',
+        text: 'Добавить',
+      }),
+    );
+
+    function syncFields() {
+      const type = repeat.value;
+      weekdayField.hidden = type !== 'weekly';
+      intervalField.hidden = type !== 'every_n_days';
+      endField.hidden = type === 'once';
+    }
+
+    repeat.addEventListener('change', syncFields);
+    syncFields();
+
+    formEl.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeForm();
+      }
+    });
+
+    formEl.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const body = {
+        title: titleInput.value,
+        targetCount: Number(target.value) || 1,
+        recurrence: { type: repeat.value },
+      };
+      if (repeat.value === 'weekly') body.recurrence.weekday = Number(weekday.value);
+      if (repeat.value === 'every_n_days') body.recurrence.intervalDays = Number(interval.value);
+      if (endDate.value) body.recurrence.endDate = endDate.value;
+      if (endCount.value) body.recurrence.maxOccurrences = Number(endCount.value);
+      handlers.onAdd?.(date, body);
+    });
+
+    return formEl;
+  }
+
+  function render(state) {
+    lastState = state;
+
+    const formScopedError = state.errorScope === 'form' ? state.error : null;
+    const pageError = state.errorScope === 'form' ? null : state.error;
+    status.textContent = pageError?.message ?? '';
+    status.dataset.kind = pageError ? 'error' : 'muted';
+
+    if (formError) {
+      const wasHidden = formError.hidden;
+      formError.textContent = formScopedError?.message ?? '';
+      formError.hidden = !formScopedError;
+      if (formScopedError && wasHidden && formOpen) {
+        formError.scrollIntoView?.({ block: 'nearest' });
+      }
+    }
+
+    if (!state.date) {
+      list.replaceChildren();
+      return;
+    }
+
+    const closedNow = Boolean(state.summary?.total > 0 && state.summary.closed === state.summary.total);
+    if (state.date !== lastDate) {
+      lastDate = state.date;
+      deleteTaskId = null;
+      lastClosed = state.loading ? null : closedNow;
+      if (seal) {
+        seal.hidden = true;
+        seal.classList.remove('is-visible');
+      }
+    } else if (lastClosed === null) {
+      if (!state.loading) lastClosed = closedNow;
+    } else if (!state.loading && closedNow && !lastClosed) {
+      celebrate();
+    }
+    if (!state.loading) lastClosed = closedNow;
+
+    if (state.date !== renderedDate) {
+      form = renderForm(state.date);
+      form.hidden = true;
+      toggle = el(doc, 'button', {
+        id: 'add-task-toggle',
+        type: 'button',
+        class: 'btn add-toggle',
+        'aria-expanded': 'false',
+        'aria-controls': 'add-task',
+        text: '+ Добавить задание',
+      });
+      toggle.addEventListener('click', () => (formOpen ? closeForm() : openForm()));
+      formWrap.replaceChildren(toggle, form);
+      renderedDate = state.date;
+      formOpen = false;
+    }
+
+    if (!state.canPlan) closeForm({ focus: false });
+    formWrap.hidden = !state.canPlan;
+    pastNote.hidden = state.canPlan;
+    const isYesterday = state.editable && !state.canPlan;
+    pastNote.textContent = isYesterday
+      ? 'Вчерашний день: можно исправить до конца сегодняшнего.'
+      : 'Прошлый день — только просмотр.';
+    pastNote.dataset.kind = isYesterday ? 'editable' : 'muted';
+
+    title.textContent = capitalizeDay(state.date);
+    stateText.textContent = dayStateText(state);
+
+    strip.replaceChildren(
+      renderWeekStrip(doc, {
+        weekDays: state.weekDays,
+        selected: state.date,
+        today: state.today,
+        hrefFor: (date) => `/day/${date}`,
+        todayHref: '/',
+      }),
+    );
+
+    const future = state.canPlan && state.date > state.today;
+    const today = state.date === state.today;
+    const deletable = future || (state.editable && today);
+    list.replaceChildren(
+      ...state.tasks.map((task) =>
+        renderTaskRow(doc, task, {
+          editable: state.editable,
+          future,
+          deletable,
+          deletingTaskId: deleteTaskId,
+          today,
+        }),
+      ),
+    );
+
+    weeklyBlock.hidden = state.weeklyGoals.length === 0;
+    weeklyList.replaceChildren(
+      ...state.weeklyGoals.map((goal) => renderWeeklyGoalRow(doc, goal, { editable: state.weekEditable })),
+    );
+  }
+
+  list.addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-action]');
+    if (!button) return;
+    const item = button.closest('[data-task-id]');
+    if (!item) return;
+
+    const taskId = item.dataset.taskId;
+
+    if (button.dataset.action === 'delete-request') {
+      deleteTaskId = taskId;
+      render(lastState);
+      return;
+    }
+
+    if (button.dataset.action === 'cancel-delete') {
+      deleteTaskId = null;
+      render(lastState);
+      return;
+    }
+
+    if (button.dataset.action === 'delete-instance') {
+      deleteTaskId = null;
+      handlers.onDeleteInstance?.(taskId);
+      return;
+    }
+
+    if (button.dataset.action === 'stop-series-from') {
+      const seriesId = item.dataset.seriesId;
+      deleteTaskId = null;
+      handlers.onStopSeriesFrom?.(seriesId, lastState.date);
+      return;
+    }
+
+    if (button.dataset.action === 'unskip') {
+      handlers.onUnskip?.(taskId);
+      return;
+    }
+    switch (button.dataset.action) {
+      case 'toggle':
+        handlers.onProgress?.(taskId, button.dataset.status === 'closed' ? -1 : 1);
+        break;
+      case 'progress':
+        handlers.onProgress?.(taskId, Number(button.dataset.delta));
+        break;
+      case 'skip':
+        handlers.onSkip?.(taskId);
+        break;
+      default:
+        break;
+    }
+  });
+
+  weeklyList.addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-action="week-toggle"]');
+    if (!button) return;
+    const item = button.closest('[data-week-id]');
+    if (!item) return;
+    const next = button.dataset.status === 'closed' ? 'open' : 'closed';
+    handlers.onWeekToggle?.(item.dataset.weekId, next);
+  });
+
+  return {
+    render,
+    resetForm() {
+      form?.reset();
+      closeForm();
+    },
+    setStatus(text, kind = 'muted') {
+      status.textContent = text;
+      status.dataset.kind = kind;
+    },
+  };
+}

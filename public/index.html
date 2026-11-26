@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f6f4ef" />
+    <meta name="description" content="Спокойный список задач" />
+    <title>Задачи</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="masthead">
+        <h1><a class="wordmark" href="/" data-nav>Задачи</a></h1>
+        <p class="subtitle">одно дело за раз</p>
+        <nav id="user-nav" class="user-nav" aria-label="Аккаунт" hidden>
+          <a href="/admin" id="nav-admin" data-nav hidden>Админка</a>
+          <a href="/users/" id="nav-profile" data-nav>Профиль</a>
+          <a href="/profile" id="nav-settings" data-nav>Настройки</a>
+          <button id="logout" type="button" class="link">Выйти</button>
+        </nav>
+      </header>
+
+      <section id="auth-view" class="auth" hidden></section>
+
+      <section id="day-view" hidden aria-labelledby="day-title">
+        <nav id="week-strip" class="week-strip" aria-label="Неделя"></nav>
+
+        <header class="day-head">
+          <h2 id="day-title" class="day-title"></h2>
+          <p id="day-state" class="day-state"></p>
+        </header>
+
+        <div id="day-seal" class="day-seal" hidden aria-hidden="true">
+          <div class="day-seal-inner">
+            <span class="day-seal-mark">✓</span>
+            <span class="day-seal-label">день закрыт</span>
+          </div>
+        </div>
+
+        <p id="day-status" class="status" role="status" aria-live="polite"></p>
+        <p id="past-note" class="meta" hidden>Прошлый день — только просмотр.</p>
+
+        <ul id="day-list" class="tasks"></ul>
+
+        <section id="weekly-block" hidden aria-label="Цели недели">
+          <h3 class="sub-title">На неделе</h3>
+          <ul id="weekly-list" class="tasks"></ul>
+        </section>
+
+        <div id="add-task-wrap"></div>
+      </section>
+
+      <section id="self-view" hidden aria-labelledby="self-heading">
+        <h2 id="self-heading" class="section-title">Профиль</h2>
+        <p id="self-status" class="status" role="status" aria-live="polite"></p>
+        <div id="self-content"></div>
+      </section>
+
+      <section id="profile-view" hidden aria-labelledby="profile-heading">
+        <h2 id="profile-heading" class="section-title">Настройки</h2>
+        <p class="meta">Вы вошли как <strong id="profile-username"></strong></p>
+
+        <form id="password-form" class="stack" autocomplete="off">
+          <label class="field-label" for="current-password">Текущий пароль</label>
+          <input id="current-password" type="password" autocomplete="current-password" required />
+
+          <label class="field-label" for="new-password">Новый пароль</label>
+          <input
+            id="new-password"
+            type="password"
+            autocomplete="new-password"
+            minlength="10"
+            placeholder="минимум 10 символов"
+            required
+          />
+
+          <button type="submit" class="btn">Сменить пароль</button>
+        </form>
+
+        <p id="profile-status" class="status" role="status" aria-live="polite"></p>
+
+        <form id="timezone-form" class="stack">
+          <label class="field-label" for="timezone">Часовой пояс</label>
+          <select id="timezone" name="timezone" aria-label="Часовой пояс"></select>
+          <button type="submit" class="btn">Сохранить пояс</button>
+        </form>
+
+        <p id="timezone-status" class="status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section id="admin-view" hidden aria-labelledby="admin-heading">
+        <h2 id="admin-heading" class="section-title">Пользователи</h2>
+        <p id="admin-status" class="status" role="status" aria-live="polite"></p>
+        <div id="admin-content"></div>
+      </section>
+    </main>
+
+    <script type="module">
+      import { mountApp } from '/app.js';
+      mountApp();
+    </script>
+  </body>
+</html>

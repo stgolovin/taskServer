@@ -1,0 +1,186 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import {
+  adminReducer,
+  authReducer,
+  createStore,
+  dayReducer,
+  initialAdmin,
+  initialAuth,
+  initialDay,
+  initialProfile,
+  profileReducer,
+  rootReducer,
+} from '../../public/lib/state.js';
+
+const task = (id, overrides = {}) => ({
+  id,
+  title: `task ${id}`,
+  progress: 0,
+  targetCount: 1,
+  status: 'open',
+  ...overrides,
+});
+
+describe('auth reducer', () => {
+  it('starts unknown and becomes authenticated', () => {
+    assert.equal(initialAuth.status, 'unknown');
+
+    const state = authReducer(initialAuth, { type: 'auth/setUser', user: { id: 'u1', role: 'admin' } });
+    assert.equal(state.status, 'authenticated');
+    assert.equal(state.user.role, 'admin');
+    assert.equal(state.pending, false);
+  });
+
+  it('clears back to anonymous and tracks errors', () => {
+    const state = authReducer({ ...initialAuth, status: 'authenticated', user: { id: 'u1' } }, { type: 'auth/clear' });
+    assert.equal(state.status, 'anonymous');
+    assert.equal(state.user, null);
+
+    const failed = authReducer(authReducer(initialAuth, { type: 'auth/pending' }), {
+      type: 'auth/setError',
+      error: { message: 'Нет' },
+    });
+    assert.equal(failed.pending, false);
+    assert.deepEqual(failed.error, { message: 'Нет' });
+  });
+});
+
+describe('day reducer', () => {
+  it('starts empty and idle', () => {
+    assert.equal(initialDay.date, null);
+    assert.deepEqual(initialDay.tasks, []);
+    assert.equal(initialDay.loading, false);
+  });
+
+  it('stores a loaded day together with its week', () => {
+    const weekDays = [{ date: '2026-11-16' }, { date: '2026-11-22' }];
+    const state = dayReducer(
+      { ...initialDay, loading: true },
+      {
+        type: 'day/loaded',
+        day: {
+          date: '2026-11-22',
+          tasks: [task('i1')],
+          summary: { total: 1, open: 1 },
+          isClosed: false,
+          editable: true,
+        },
+        weekDays,
+        weekEditable: true,
+      },
+    );
+
+    assert.equal(state.date, '2026-11-22');
+    assert.equal(state.tasks.length, 1);
+    assert.equal(state.weekDays.length, 2);
+    assert.equal(state.weekStart, '2026-11-16');
+    assert.equal(state.weekEnd, '2026-11-22');
+    assert.equal(state.weekEditable, true);
+    assert.equal(state.loading, false);
+  });
+
+  it('records failures and clears errors', () => {
+    const failed = dayReducer(initialDay, { type: 'day/loadFailed', error: { message: 'boom' } });
+    assert.equal(failed.loading, false);
+    assert.equal(failed.error.message, 'boom');
+
+    const cleared = dayReducer(failed, { type: 'day/clearError' });
+    assert.equal(cleared.error, null);
+    assert.equal(cleared.errorScope, null);
+  });
+
+  it('remembers whether an error belongs to the add form', () => {
+    const formError = dayReducer(initialDay, {
+      type: 'day/setError',
+      error: { message: 'Не добавилось' },
+      scope: 'form',
+    });
+    assert.equal(formError.errorScope, 'form');
+
+    const pageError = dayReducer(initialDay, { type: 'day/setError', error: { message: 'boom' } });
+    assert.equal(pageError.errorScope, 'page');
+
+    assert.equal(dayReducer(formError, { type: 'day/clearError' }).errorScope, null);
+  });
+});
+
+describe('profile reducer', () => {
+  it('loads the signed-in profile and clears it', () => {
+    const loading = profileReducer(initialProfile, { type: 'profile/loadStarted' });
+    assert.equal(loading.loading, true);
+
+    const loaded = profileReducer(loading, {
+      type: 'profile/loaded',
+      user: { id: 'u1' },
+      stats: { totalTasks: 1 },
+    });
+    assert.equal(loaded.loading, false);
+    assert.equal(loaded.user.id, 'u1');
+    assert.equal(loaded.stats.totalTasks, 1);
+  });
+
+  it('keeps the error on failure', () => {
+    const failed = profileReducer(initialProfile, { type: 'profile/loadFailed', error: { message: 'boom' } });
+    assert.equal(failed.loading, false);
+    assert.equal(failed.error.message, 'boom');
+  });
+});
+
+describe('admin reducer', () => {
+  it('stores users, a card and failures', () => {
+    const loaded = adminReducer(initialAdmin, { type: 'admin/loaded', users: [{ id: 'u1' }], total: 1 });
+    assert.equal(loaded.users.length, 1);
+    assert.equal(loaded.total, 1);
+
+    const card = adminReducer(loaded, { type: 'admin/userLoaded', user: { id: 'u1' } });
+    assert.equal(card.user.id, 'u1');
+
+    const failed = adminReducer(card, { type: 'admin/loadFailed', error: { message: 'boom' } });
+    assert.equal(failed.error.message, 'boom');
+
+    assert.deepEqual(adminReducer(failed, { type: 'admin/clear' }), initialAdmin);
+  });
+
+  it('tracks the admin calendar', () => {
+    const started = adminReducer(initialAdmin, { type: 'admin/calendarStarted' });
+    assert.equal(started.calendarLoading, true);
+
+    const loaded = adminReducer(started, {
+      type: 'admin/calendarLoaded',
+      calendar: { date: '2026-11-22', weekDays: [], tasks: [] },
+    });
+    assert.equal(loaded.calendar.date, '2026-11-22');
+    assert.equal(loaded.calendarLoading, false);
+
+    const failed = adminReducer(loaded, { type: 'admin/calendarFailed', error: { message: 'boom' } });
+    assert.equal(failed.calendarError.message, 'boom');
+    assert.equal(failed.calendarLoading, false);
+  });
+});
+
+describe('root reducer and store', () => {
+  it('routes actions to the right slice', () => {
+    const state = rootReducer(undefined, { type: 'auth/setUser', user: { id: 'u1' } });
+
+    assert.equal(state.auth.status, 'authenticated');
+    assert.equal(state.day, initialDay);
+    assert.equal(state.profile, initialProfile);
+    assert.equal(state.admin, initialAdmin);
+  });
+
+  it('notifies subscribers and skips no-op actions', () => {
+    const store = createStore(rootReducer);
+    let calls = 0;
+    store.subscribe((state) => {
+      calls += 1;
+      assert.equal(state.day.date, '2026-11-22');
+    });
+
+    store.dispatch({ type: 'day/loaded', day: { date: '2026-11-22' }, weekDays: [], weekEditable: false });
+    assert.equal(calls, 1);
+
+    store.dispatch({ type: 'day/unknown' });
+    assert.equal(calls, 1);
+  });
+});

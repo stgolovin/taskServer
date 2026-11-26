@@ -1,0 +1,324 @@
+# task-server
+
+A calendar-based task manager with accounts: **Node.js 22+**, **Express 5**, **MongoDB**, cookie sessions, recurring tasks, per-day counters, per-user time zones, an admin panel with day and weekly statistics, and a calm zen UI. No build step — the frontend is vanilla ES modules served by the same server.
+
+## Requirements
+
+- Node.js >= 22 (developed on 25)
+- MongoDB 7 — either the Compose container below or your own instance
+
+## Quick start (local dev)
+
+```bash
+npm install
+cp .env.example .env          # then edit API_KEY
+npm run mongo:up             # starts MongoDB on 127.0.0.1:27017
+npm run dev                  # http://127.0.0.1:3000 (auto-restarts on change)
+```
+
+Open **http://127.0.0.1:3000** and register. **The first registered user becomes the admin**; everyone after that is a regular user. You pick a time zone at registration and can change it later in the profile.
+
+## Quick start (Docker)
+
+```bash
+API_KEY=my-secret docker compose up -d --build   # app + mongo
+curl -s http://127.0.0.1:3000/health
+docker compose logs -f app
+docker compose down          # add -v to also delete the mongo volume
+```
+
+`API_KEY` defaults to `dev-key-change-me` when unset — override it for anything real. The image contains the UI too, so the same URL serves both.
+
+## Web UI
+
+| Path | Screen |
+| --- | --- |
+| `/login` | вход |
+| `/register` | регистрация + выбор часового пояса |
+| `/` | сегодняшний день |
+| `/day/:date` | конкретный день (`YYYY-MM-DD`) |
+| `/users/:id` | личный профиль и статистика (только свой id) |
+| `/profile` | настройки: пароль, часовой пояс, выход |
+| `/admin` | пользователи и статистика (только админ) |
+| `/admin/users/:id` | профиль, метрики и календарь пользователя — read-only |
+
+Behaviour:
+
+- **Week strip** — seven days Monday–Sunday with a state dot (closed / open / empty), arrows for previous/next week and a «Сегодня» shortcut.
+- **Day list** — tasks for the day. A single-completion task is a circle checkbox; a completed one gets a checkmark. A counter task shows `− 1/2 +`; reaching the target closes it, `−` reopens it.
+- **Skip** — the `→` icon marks the instance skipped; it no longer blocks the day from closing. On today/yesterday «Вернуть» removes the skip.
+- **Create** — the add form is collapsed by default behind «Добавить задание»; title, target (1–10), repetition (once / daily / weekly / every N days / weekly goal), optional end date or number of repetitions.
+- **Weekly goals** — «раз в неделю» lives in its own block and does not affect the day's closure.
+- **Day completed** — when every task is actually done, a hanko-style «день закрыт» seal stamps briefly over the page; skipped tasks do not trigger it.
+- **Deleting tasks** — `×` on today or a future day asks whether to delete only that occurrence or the whole series from that date. Works for open, closed and skipped tasks; past days stay read-only.
+- **Editing** — today and yesterday are editable until the end of today (user's time zone); older days are read-only. Yesterday also allows skip/unskip. Future days can be planned but not marked before they arrive. Deleting is available for today and future days only.
+- **Profile** — `/users/:id` shows your role, time zone, registration date and statistics (day, streaks, weekly goals). Only your own id is accessible; other ids redirect to your profile.
+- **Settings** — `/profile` changes password and time zone. Changing the zone affects future day boundaries only; past days keep their calendar dates.
+- **Admin calendar** — the user card has a read-only week strip, day list and weekly goals; `?date=YYYY-MM-DD` keeps the selected day in the URL.
+
+Every user has a personal profile with statistics at `/users/:id` (own id only); an extended dashboard with calendars and trends is planned.
+
+## Configuration
+
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `PORT` | `3000` | HTTP port |
+| `MONGODB_URI` | `mongodb://127.0.0.1:27017` | Inside Compose: `mongodb://mongo:27017` |
+| `MONGODB_DB` | `tasks` | Database name |
+| `API_KEY` | — (**required**) | Service credential for scripts/tests, sent as `x-api-key` |
+| `REGISTRATION_OPEN` | `true` | Set `false` to close self-registration |
+| `COOKIE_SECURE` | `false` | Set `true` behind HTTPS |
+| `LOG_LEVEL` | `info` | `debug` \| `info` \| `warn` \| `error` |
+| `SHUTDOWN_TIMEOUT_MS` | `10000` | Force-exit deadline on SIGTERM |
+| `NODE_ENV` | `development` | Informational only |
+
+## API
+
+### Authentication
+
+| Method | Path | Access | Notes |
+| --- | --- | --- | --- |
+| `POST` | `/api/auth/register` | public | `{ username, password, timezone? }` → 201 + cookie; first user is admin |
+| `POST` | `/api/auth/login` | public | 200 + cookie; 401 generic, 403 `account_disabled`, 429 `rate_limited` |
+| `POST` | `/api/auth/logout` | public | 204, idempotent |
+| `GET` | `/api/auth/me` | session | 200 `{ data: { user } }` |
+| `PATCH` | `/api/auth/me` | session | `{ timezone }`; history is not recalculated |
+| `POST` | `/api/auth/password` | session | `{ currentPassword, newPassword }` → 204; other sessions revoked |
+| `GET` | `/api/me/stats` | session | own profile and statistics (`{ user, stats }`); no `userId` parameter |
+
+`user` is `{ id, username, timezone, role, status, createdAt, lastLoginAt }` — never a password hash.
+
+### Days and instances
+
+| Method | Path | Access | Notes |
+| --- | --- | --- | --- |
+| `GET` | `/api/days/:date` | session / service | materialises the day; returns tasks, weekly goals, summary |
+| `GET` | `/api/days?from&to` | session / service | up to 62 days of summaries for the strip |
+| `POST` | `/api/days/:date/tasks` | session / service | create a series starting on that date |
+| `PATCH` | `/api/instances/:id` | session / service | `{ delta }`, `{ status: "skipped" \| "open" }` |
+| `DELETE` | `/api/instances/:id` | session / service | delete one today/future occurrence (soft-delete, not re-materialised) |
+| `GET` | `/api/weeks/:week` | session / service | weekly goals (`YYYY-Www`) |
+| `PATCH` | `/api/week-instances/:id` | session / service | `{ status: "closed" \| "open" }` |
+| `GET` | `/api/series` | session / service | active and stopped series |
+| `PATCH` | `/api/series/:id` | session / service | title / target / recurrence; future only |
+| `DELETE` | `/api/series/:id` | session / service | stop from today, keep the past |
+| `DELETE` | `/api/series/:id?from=YYYY-MM-DD` | session / service | stop from that date (today or future), keep earlier days |
+
+Day response:
+
+```json
+{
+  "data": {
+    "date": "2026-11-22",
+    "today": "2026-11-22",
+    "editable": true,
+    "tasks": [
+      { "id": "…", "seriesId": "…", "title": "почистить зубы", "progress": 1, "targetCount": 2, "status": "open", "recurrenceType": "daily" }
+    ],
+    "weeklyGoals": [],
+    "summary": { "total": 1, "closed": 0, "skipped": 0, "open": 1 },
+    "isClosed": false
+  }
+}
+```
+
+Rules:
+
+- progress is clamped to `0..targetCount`; `+1` past the target → 409 `already_closed`;
+- `−1` from closed reopens the task;
+- today and yesterday are editable; older past → 403 `past_day_readonly`; future → 403 `future_day_readonly`;
+- deletion is allowed for today and future days; older past → 403 `past_day_readonly`; deleted occurrences are soft-deleted and never re-materialised;
+- the service key must pass `userId` (query or body) on day endpoints.
+
+### Recurrence
+
+```json
+{
+  "title": "зарядка",
+  "targetCount": 2,
+  "recurrence": {
+    "type": "weekly",
+    "weekday": 0,
+    "startDate": "2026-11-22",
+    "endDate": "2026-12-31",
+    "maxOccurrences": 20
+  }
+}
+```
+
+Types: `once`, `daily`, `weekly` (0 = Monday), `every_n_days` (`intervalDays` 2–365), `weekly_flexible` (a weekly goal). `endDate` and `maxOccurrences` are optional; if both are set, the series ends on whichever comes first. `startDate` is forced to the day in the URL.
+
+### Admin
+
+Requires an admin session or the service key. A regular user gets 403.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `GET` | `/api/admin/users` | users + statistics |
+| `GET` | `/api/admin/users/:id` | profile + statistics |
+| `GET` | `/api/admin/users/:id/days?from&to` | read-only calendar range |
+| `GET` | `/api/admin/users/:id/days/:date` | read-only day (`editable: false`) |
+| `GET` | `/api/admin/users/:id/weeks/:week` | read-only weekly goals |
+| `POST` | `/api/admin/users` | `{ username, password, timezone? }`; role is always `user` |
+| `PATCH` | `/api/admin/users/:id` | `{ status }`; disabling revokes sessions |
+
+Statistics per user:
+
+| Field | Definition |
+| --- | --- |
+| `totalTasks` | active series |
+| `plannedToday` / `closedToday` | instances planned and closed today (user's time zone) |
+| `streakDays` | consecutive closed non-empty days; empty days are skipped, today may still be open |
+| `closedDays` | closed days in the last 30 days |
+| `closedPct` | closed ÷ non-empty days, 0–100 |
+| `avgPerDay` | closed instances ÷ days since registration |
+| `weeklyPlanned` / `weeklyClosed` | weekly goals planned and closed on the current ISO week |
+| `weeklyClosedPct` | fully closed weeks among the last 4 weeks that had goals |
+| `weeklyStreak` | consecutive closed weeks; an open current week does not break it |
+
+### Errors
+
+`{ error: { code, message, details?, requestId } }`.
+
+Codes: `unauthorized` (401), `invalid_password` (401), `forbidden` / `registration_closed` / `account_disabled` / `forbidden_origin` / `past_day_readonly` / `future_day_readonly` / `past_week_readonly` / `future_week_readonly` (403), `invalid_date` / `invalid_week` / `invalid_range` / `invalid_id` / `invalid_body` / `validation_error` / `invalid_query` / `invalid_json` / `cannot_disable_self` (400), `not_found` (404), `cannot_disable_admin` (400), `already_closed` / `already_stopped` / `username_taken` (409), `payload_too_large` (413), `rate_limited` (429).
+
+### Service key examples
+
+```bash
+export API_KEY=$(grep '^API_KEY=' .env | cut -d= -f2-)
+BASE=http://127.0.0.1:3000
+USER_ID=<24-hex user id>
+
+curl -s -H "x-api-key: $API_KEY" "$BASE/api/days/2026-11-22?userId=$USER_ID"
+curl -s -H "x-api-key: $API_KEY" "$BASE/api/admin/users"
+```
+
+## Time zones and days
+
+- Dates are stored as `YYYY-MM-DD` calendar strings; arithmetic uses UTC so DST never shifts a day.
+- `users.timezone` (IANA) decides what "today" means and which day a mutation belongs to.
+- Changing the time zone does not rewrite history: instances and events already carry their calendar date.
+- Weeks start on Monday; the week key is ISO (`2026-W47`).
+- Deleted occurrences stay in the database as soft-deleted rows, so later materialisation does not bring them back.
+
+## How days are materialised
+
+Instances are created lazily when a day, week or range is requested (`$setOnInsert` + a unique index, so repeated calls never duplicate). A range is limited to 62 days; statistics use a 30-day window. Days earlier than the series start, after its end or after a stop are never created.
+
+## Security
+
+- **Passwords** — scrypt (`N=32768, r=8, p=1`), random salt, parameters embedded in the hash, constant-time comparison; minimum 10 characters.
+- **Sessions** — 32-byte opaque token in an `HttpOnly`, `SameSite=Lax` cookie; only the SHA-256 hash is stored; 7-day sliding expiry with a TTL index.
+- **CSRF** — `SameSite=Lax` plus `Origin`/`Host` checks on unsafe cookie-authenticated requests.
+- **No enumeration** — unknown users look like wrong passwords; foreign day/task ids return 404.
+- **Rate limiting** — 10 failed logins per 15 minutes per IP+username and 10 wrong current passwords per session (in-memory).
+- **Authorization** — `src/policy.js` is the single source of rules; the service key is a trusted credential documented as such.
+
+**Known limitations:** no password reset; exactly one admin; the personal profile has no calendar or trend charts yet (planned).
+
+## Tests
+
+```bash
+npm run mongo:up        # API tests need MongoDB
+npm test                # fast suite
+npm run test:coverage   # same suite + thresholds: 95% lines / 85% branches / 90% functions
+npm run test:mobile     # Playwright: 320/390/1280, API stubbed, no Mongo
+npm run lint            # ESLint (flat config)
+npm run format:check    # Prettier
+```
+
+First mobile run: `npx playwright install chromium webkit`. Manual visual review: `VISUAL=1 npx playwright test test/e2e/visual.spec.js`.
+
+**314 node-тестов** и отдельная мобильная e2e-матрица:
+
+- `test/auth.test.js` — registration, login, rate limit (login and password change), sessions, passwords, time zone (25).
+- `test/me.test.js` — self profile and statistics, session-only access, no foreign data.
+- `test/admin.test.js` — access matrix, batched day/weekly statistics, read-only days/weeks, admin invariants, user management (15).
+- `test/days.test.js` — materialisation, recurrence dates, counters (including parallel +1), yesterday editing, skip/unskip, series edits/stops, weekly goals, CSRF, service-key mutations, isolation, time zone, DST and `:30/:45` boundaries (37).
+- `test/unit/{time,recurrence}.test.js` — calendar math, ISO weeks, time zones, all recurrence rules and validation (35).
+- `test/unit/dst.test.js` — DST transitions and half/quarter-hour zones.
+- `test/unit/config.test.js` — env validation and defaults.
+- `test/unit/repo-bulk.test.js` — duplicate-key and non-duplicate bulk upsert paths.
+- `test/unit/profile.test.js`, `test/unit/auth-service.test.js` — profile envelopes and auth error propagation.
+- `test/unit/date-parity.test.js` — one contract for client and server date helpers.
+- `test/unit/{passwords,tokens,credentials,sessions,policy,stats,cookies,rateLimit,api,state,router}.test.js` — pure logic, reducers, client, router.
+- `test/integration/ui.test.js` — real `index.html` in jsdom: login/registration with TZ, week strip, counters, collapsible create form, yesterday editing, read-only days, weekly goals, profile/password, admin calendar, weekly metrics, deletion scope, self profile and settings (60).
+- `test/static.test.js`, `test/db-wipe.test.js`, `test/errors.test.js`, `test/db-availability.test.js` — hosting, SPA fallbacks, wipe, 500/413 envelopes, Mongo preflight.
+- `test/e2e/*.spec.js` — Playwright: no horizontal scroll at 320/390/430, form fields 16 px, tap targets 44 px, two-row week strip, admin cards/table breakpoint, M7, desktop hover; API is stubbed with `page.route`, Mongo not needed (75 passed / 36 skipped by project matrix; includes inline add-form error).
+
+## Project layout
+
+```
+src/
+  server.js              entry: config, Mongo, indexes, HTTP, signals
+  app.js                 Express app: static UI + routers
+  config.js              env parsing
+  db.js                  Mongo connection
+  db/wipe.js             dry-run/apply wipe of all user data
+  domain/
+    time.js              dates, ISO weeks, time zones
+    recurrence.js        rules, occurrences, validation
+  stats.js               day and weekly statistics
+  services/
+    days.js              materialisation, day/range/week reads, progress, deletion
+    series.js            series create/update/stop
+  repos/                 users, sessions, series, day/week instances, events
+  routes/                auth, me, days/series, admin
+  middleware/            principal, sessions, errors, logs
+  auth/                  passwords, tokens, sessions, service, rate limit
+public/
+  index.html             shell
+  styles.css             zen theme, week strip, counters, forms
+  app.js                 mountApp: composition root, router and guards
+  screens/{auth,day,profile,self,admin}.js
+  lib/{api,router,state,nav,day-view,day-render,profile-view,stats-view,auth-view,admin-view,dates,dom,ui-error}.js
+scripts/db-wipe.js       CLI wrapper
+docs/                    plans and decision logs
+test/                    suites, helpers/server.js, helpers/fake-api.js
+  e2e/                   Playwright layout tests, API stubs, static server
+playwright.config.js     projects 320/390/1280, webServer, trace/screenshot
+```
+
+## Database reset
+
+```bash
+npm run db:wipe            # dry run: prints counts, deletes nothing
+npm run db:wipe -- --yes   # deletes users, sessions, series, instances, events
+```
+
+Back up first if the data matters: `docker compose exec mongo mongodump --db tasks --archive=/tmp/tasks.gz`.
+
+## Troubleshooting
+
+- **`API_KEY is required`** — copy `.env.example` to `.env`.
+- **`ECONNREFUSED 127.0.0.1:27017`** — `npm run mongo:up`.
+- **`EADDRINUSE :3000`** — `docker compose stop app` or change `PORT`.
+- **Forgot the password** — no reset flow; register a new account or edit the hash manually.
+- **Login redirects in a loop** — cookies blocked, or `COOKIE_SECURE=true` over plain HTTP.
+- **A day looks empty** — recurring series only materialise from their `startDate`; check the series start.
+- **Task can't be marked** — today and yesterday are editable (until the end of today); older days and future days are read-only.
+
+## Релиз и деплой
+
+План: [docs/plan-release.md](docs/plan-release.md).
+
+- [ ] Репозиторий на GitHub
+- [ ] CI на GitHub Actions (Mongo, lint, format, coverage)
+- [ ] Подготовка проекта к production-деплою
+- [ ] Деплой на сервер
+
+## Планы для улучшения
+
+**Выполнено:** [plan-calendar](docs/plan-calendar.md) — дни/recurrence/TZ; [plan-users](docs/plan-users.md) — аккаунты и изоляция; [plan-edits](docs/plan-edits.md) — вчерашний день, недельная статистика, формы; [plan-next](docs/plan-next.md) — админ-календарь, тесты, покрытие, билдеры; [plan-self-profile](docs/plan-self-profile.md) — личный профиль `/users/:id`; [plan-code-health](docs/plan-code-health.md) — этапы 0–6; [plan-mobile](docs/plan-mobile.md) — мобильная адаптация и Playwright-геометрия.
+
+**Открыто:** [plan-release](docs/plan-release.md) — GitHub, CI, production-подготовка, деплой; продуктовые пункты 1–4 ниже; ручной прогон на реальных iPhone/Android.
+
+Правила для агентов и разработчиков: [AGENTS.md](AGENTS.md).
+
+1. **Расширенный личный дашборд** — календарь и графики динамики на `/users/:id`; базовый профиль со статистикой уже готов.
+2. Месячная сетка календаря поверх недельной полосы.
+3. Перенос задания на другой день (правка сегодня/вчера уже есть).
+4. Напоминания/уведомления.
+
+**Отложено:** CI с MongoDB (C1) — теперь в [плане релиза](docs/plan-release.md), этап 2.
+**Playwright:** в B2–C4 был отклонён как общая E2E-инфраструктура; 2026-11-25 согласовано ограниченное исключение — мобильные layout-тесты в `test/e2e` (без CI), см. [docs/plan-mobile.md](docs/plan-mobile.md).
