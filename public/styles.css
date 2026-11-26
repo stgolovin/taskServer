@@ -589,6 +589,7 @@ input[type='password']:focus-visible {
   display: inline-flex;
   align-items: center;
   min-height: var(--tap);
+  min-width: var(--tap);
   font-family: var(--font-serif);
   font-size: 1.05rem;
   color: var(--ink);
