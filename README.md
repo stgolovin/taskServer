@@ -303,7 +303,7 @@ Back up first if the data matters: `docker compose exec mongo mongodump --db tas
 План: [docs/plan-release.md](docs/plan-release.md).
 
 - [ ] Репозиторий на GitHub
-- [ ] CI на GitHub Actions (Mongo, lint, format, coverage)
+- [ ] CI на GitHub Actions (Mongo, lint, format, coverage, mobile e2e) — [план](docs/plan-ci.md)
 - [ ] Подготовка проекта к production-деплою
 - [ ] Деплой на сервер
 

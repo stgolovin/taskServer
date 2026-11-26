@@ -20,6 +20,9 @@
 
 ## 2. CI на GitHub Actions
 
+Детальный план: [plan-ci.md](plan-ci.md).
+Зафиксировано: mobile e2e обязателен, Docker только build, Node 22 + 24.
+
 - [ ] `.github/workflows/ci.yml`:
   - [ ] checkout, setup-node (22 и 24), `npm ci`;
   - [ ] `npm run lint`, `npm run format:check`;
@@ -28,7 +31,8 @@
   - [ ] кэш npm;
   - [ ] артефакт/вывод покрытия.
 - [ ] Отдельный job (опционально): `docker build` без push.
-- [ ] Когда mobile e2e пойдёт в CI: `npx playwright install --with-deps` + `npm run test:mobile` (сейчас e2e локальный, без Mongo).
+- [ ] Job `mobile`: `npx playwright install --with-deps chromium webkit` + `npm run test:mobile` (обязательный, без Mongo).
+- [ ] Job `docker`: `docker build` без push.
 - [ ] Включить branch protection: PR не мержится без CI.
 
 **Приёмка:** красный тест/линт краснит PR; без Mongo CI падает, а не скипает; прогон ≤ 3–5 минут.
