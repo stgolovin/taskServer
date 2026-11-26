@@ -1,6 +1,6 @@
 # План: CI на GitHub Actions
 
-Статус: **согласовано, реализация не начата**.
+Статус: **реализовано, CI зелёный (2026-11-26)**. Остался ручной шаг — branch protection.
 Родительский план: [plan-release.md](plan-release.md), этап 2.
 Репозиторий: `git@github.com:stgolovin/taskServer.git`, ветка по умолчанию `main`.
 
@@ -203,3 +203,15 @@ steps:
 | Долгий первый прогон | кэш npm/Playwright; не считать первый прогон эталоном времени |
 | Private repo minutes | параллельные jobs, concurrency cancel, не гонять Docker на каждом PR при необходимости |
 | Branch protection блокирует solo-разработку | разрешить PR и self-merge; admin bypass только при необходимости |
+
+
+---
+
+## 9. Фактический статус (2026-11-26)
+
+- Workflow: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml), коммит `ecdede8`.
+- Jobs: `quality`, `test (22.x)`, `test (24.x)`, `mobile`, `docker` — зелёные на `main`.
+- Mobile e2e: обязательный job; первый прогон поймал ширину tap-target 41.95 px у `.user-card-name`; исправлено `min-width: var(--tap)` в `public/styles.css` (коммит `8256ba3`).
+- Локально: 312 node-тестов; mobile — 75 passed / 36 skipped.
+- Мобильные браузеры в CI: Chromium + WebKit; артефакты `test-results` при падении, coverage — artifact.
+- **Не сделано:** branch protection с обязательными checks — ручной шаг в настройках GitHub.

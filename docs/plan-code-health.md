@@ -377,4 +377,4 @@
 - **Очистка soft-deleted:** при остановке серии удаляются её `deleted`-tombstones (`days.purgeDeleted`), resurrection невозможен, так как stopped-серия не материализуется.
 - **DST и `:30/:45`:** добавлены unit- и API-тесты для переходов US/EU DST, `Asia/Kolkata`, `Asia/Kathmandu`, `Australia/Adelaide`, `Australia/Lord_Howe`, `Pacific/Kiritimati`, `Etc/GMT+12`.
 
-CI остаётся отложенным (C1). Manifest маршрутов и tombstone-коллекция признаны избыточными для текущего масштаба.
+CI реализован и зелёный (2026-11-26, [plan-ci.md](plan-ci.md)); остаётся branch protection. Manifest маршрутов и tombstone-коллекция признаны избыточными для текущего масштаба.

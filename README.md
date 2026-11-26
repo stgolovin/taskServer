@@ -302,8 +302,8 @@ Back up first if the data matters: `docker compose exec mongo mongodump --db tas
 
 План: [docs/plan-release.md](docs/plan-release.md).
 
-- [ ] Репозиторий на GitHub
-- [ ] CI на GitHub Actions (Mongo, lint, format, coverage, mobile e2e) — [план](docs/plan-ci.md)
+- [x] Репозиторий на GitHub (private): [stgolovin/taskServer](https://github.com/stgolovin/taskServer)
+- [x] CI на GitHub Actions (Mongo, lint, format, coverage, mobile e2e) — [workflow](.github/workflows/ci.yml), [Actions](https://github.com/stgolovin/taskServer/actions)
 - [ ] Подготовка проекта к production-деплою
 - [ ] Деплой на сервер
 
@@ -311,7 +311,7 @@ Back up first if the data matters: `docker compose exec mongo mongodump --db tas
 
 **Выполнено:** [plan-calendar](docs/plan-calendar.md) — дни/recurrence/TZ; [plan-users](docs/plan-users.md) — аккаунты и изоляция; [plan-edits](docs/plan-edits.md) — вчерашний день, недельная статистика, формы; [plan-next](docs/plan-next.md) — админ-календарь, тесты, покрытие, билдеры; [plan-self-profile](docs/plan-self-profile.md) — личный профиль `/users/:id`; [plan-code-health](docs/plan-code-health.md) — этапы 0–6; [plan-mobile](docs/plan-mobile.md) — мобильная адаптация и Playwright-геометрия.
 
-**Открыто:** [plan-release](docs/plan-release.md) — GitHub, CI, production-подготовка, деплой; продуктовые пункты 1–4 ниже; ручной прогон на реальных iPhone/Android.
+**Открыто:** [plan-release](docs/plan-release.md) — production-подготовка и деплой; продуктовые пункты 1–4 ниже; ручной прогон на реальных iPhone/Android.
 
 Правила для агентов и разработчиков: [AGENTS.md](AGENTS.md).
 
@@ -320,5 +320,4 @@ Back up first if the data matters: `docker compose exec mongo mongodump --db tas
 3. Перенос задания на другой день (правка сегодня/вчера уже есть).
 4. Напоминания/уведомления.
 
-**Отложено:** CI с MongoDB (C1) — теперь в [плане релиза](docs/plan-release.md), этап 2.
-**Playwright:** в B2–C4 был отклонён как общая E2E-инфраструктура; 2026-11-25 согласовано ограниченное исключение — мобильные layout-тесты в `test/e2e` (без CI), см. [docs/plan-mobile.md](docs/plan-mobile.md).
+**Playwright:** в B2–C4 был отклонён как общая E2E-инфраструктура; 2026-11-25 согласовано ограниченное исключение — мобильные layout-тесты в `test/e2e`, с 2026-11-26 они входят в CI обязательным job, см. [docs/plan-mobile.md](docs/plan-mobile.md).

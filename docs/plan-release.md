@@ -1,20 +1,18 @@
 # План: GitHub, CI, подготовка к деплою, деплой
 
-Статус: **пункты добавлены, реализация не начата**.
-Порядок: 1 → 2 → 3 → 4. Каждый этап — отдельный коммит/PR.
+Статус: **этап 1 выполнен; CI зелёный (этап 2), branch protection не включён; этапы 3–4 не начаты**.
+Порядок: 1 → 2 → 3 → 4.
 
 ---
 
 ## 1. Репозиторий на GitHub
 
-- [ ] `git init`, проверить `.gitignore` (`.env`, `.npm-cache`, `.tmp`, `node_modules`, `coverage`).
-- [ ] Убедиться, что в индекс не попадают секреты и локальные артефакты.
-- [ ] Первый коммит `main` (текущее состояние: 312 тестов, mobile e2e, lint/format зелёные).
-- [ ] Создать репозиторий на GitHub (нужны: имя, владелец, private/public).
-- [ ] `git remote add origin …`, `git push -u origin main`.
+- [x] `git init`, проверить `.gitignore` (`.env`, `.npm-cache`, `.tmp`, `node_modules`, `coverage`).
+- [x] Убедиться, что в индекс не попадают секреты и локальные артефакты.
+- [x] Первый коммит `main` (312 node-тестов, mobile e2e, lint/format зелёные).
+- [x] Создать private-репозиторий [stgolovin/taskServer](https://github.com/stgolovin/taskServer).
+- [x] `git remote add origin …`, `git push -u origin main`.
 - [ ] Включить защиту `main`: PR + обязательный зелёный CI (после этапа 2).
-
-**Нужно от тебя:** имя репозитория, аккаунт/организация, private или public.
 
 ---
 
@@ -23,17 +21,21 @@
 Детальный план: [plan-ci.md](plan-ci.md).
 Зафиксировано: mobile e2e обязателен, Docker только build, Node 22 + 24.
 
-- [ ] `.github/workflows/ci.yml`:
-  - [ ] checkout, setup-node (22 и 24), `npm ci`;
-  - [ ] `npm run lint`, `npm run format:check`;
-  - [ ] сервис-контейнер `mongo:7` с healthcheck;
-  - [ ] `REQUIRE_DB=1 npm run test:coverage`;
-  - [ ] кэш npm;
-  - [ ] артефакт/вывод покрытия.
-- [ ] Отдельный job (опционально): `docker build` без push.
-- [ ] Job `mobile`: `npx playwright install --with-deps chromium webkit` + `npm run test:mobile` (обязательный, без Mongo).
-- [ ] Job `docker`: `docker build` без push.
+- [x] `.github/workflows/ci.yml`:
+  - [x] checkout, setup-node (22 и 24), `npm ci`;
+  - [x] `npm run lint`, `npm run format:check`;
+  - [x] сервис-контейнер `mongo:7` с healthcheck;
+  - [x] `REQUIRE_DB=1 npm run test:coverage`;
+  - [x] кэш npm;
+  - [x] артефакт/вывод покрытия.
+- [x] Отдельный job (опционально): `docker build` без push.
+- [x] Job `mobile`: `npx playwright install --with-deps chromium webkit` + `npm run test:mobile` (обязательный, без Mongo).
+- [x] Job `docker`: `docker build` без push.
 - [ ] Включить branch protection: PR не мержится без CI.
+
+**Факт:** CI зелёный на `main` (качество, тесты Node 22/24, mobile, docker). Первый прогон выявил tap-target 41.95 px; исправлено `8256ba3` (`min-width: 44px`).
+
+**Осталось:** branch protection с обязательными checks.
 
 **Приёмка:** красный тест/линт краснит PR; без Mongo CI падает, а не скипает; прогон ≤ 3–5 минут.
 
