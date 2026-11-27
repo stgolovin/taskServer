@@ -1,0 +1,10 @@
+# Local development: Mongo is reachable from the host for `npm run dev` and tests.
+# The app container is published only for optional `npm run dev:stack`.
+services:
+  mongo:
+    ports:
+      - "127.0.0.1:27017:27017"
+
+  app:
+    ports:
+      - "127.0.0.1:3000:3000"

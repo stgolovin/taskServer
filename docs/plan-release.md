@@ -1,6 +1,6 @@
 # План: GitHub, CI, подготовка к деплою, деплой
 
-Статус: **этап 1 выполнен; CI зелёный (этап 2), branch protection не включён; этапы 3–4 не начаты**.
+Статус: **этап 1 выполнен; CI зелёный (этап 2), branch protection не включён; добавлен каркас prod-профилей, этапы 3–4 не завершены**.
 Порядок: 1 → 2 → 3 → 4.
 
 ---
@@ -9,7 +9,7 @@
 
 - [x] `git init`, проверить `.gitignore` (`.env`, `.npm-cache`, `.tmp`, `node_modules`, `coverage`).
 - [x] Убедиться, что в индекс не попадают секреты и локальные артефакты.
-- [x] Первый коммит `main` (312 node-тестов, mobile e2e, lint/format зелёные).
+- [x] Первый коммит `main` (314 node-тестов, mobile e2e, lint/format зелёные).
 - [x] Создать private-репозиторий [stgolovin/taskServer](https://github.com/stgolovin/taskServer).
 - [x] `git remote add origin …`, `git push -u origin main`.
 - [ ] Включить защиту `main`: PR + обязательный зелёный CI (после этапа 2).
@@ -42,6 +42,8 @@
 ---
 
 ## 3. Подготовка проекта к деплою
+
+> **2026-11-27:** добавлен каркас Docker-профилей: base без публичных портов, dev/prod override, `.env.production.example`, npm-скрипты. Caddy/TLS, бэкапы, мониторинг и сервер ещё не сделаны.
 
 ### Конфигурация
 

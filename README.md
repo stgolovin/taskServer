@@ -18,16 +18,40 @@ npm run dev                  # http://127.0.0.1:3000 (auto-restarts on change)
 
 Open **http://127.0.0.1:3000** and register. **The first registered user becomes the admin**; everyone after that is a regular user. You pick a time zone at registration and can change it later in the profile.
 
-## Quick start (Docker)
+## Docker profiles
+
+The base `docker-compose.yml` keeps app and Mongo on the internal Docker network and publishes nothing. Two overrides select the environment.
+
+### Dev
 
 ```bash
-API_KEY=my-secret docker compose up -d --build   # app + mongo
-curl -s http://127.0.0.1:3000/health
-docker compose logs -f app
-docker compose down          # add -v to also delete the mongo volume
+npm run dev:up       # Mongo on 127.0.0.1:27017
+npm run dev          # app on the host, http://127.0.0.1:3000
 ```
 
-`API_KEY` defaults to `dev-key-change-me` when unset — override it for anything real. The image contains the UI too, so the same URL serves both.
+Optional full-Docker check:
+
+```bash
+npm run dev:stack    # app + mongo on 127.0.0.1
+curl -s http://127.0.0.1:3000/health
+npm run dev:down     # stop the dev stack
+```
+
+Do not run `dev:stack` and `npm run dev` at the same time — both use port 3000.
+
+### Prod (skeleton)
+
+```bash
+cp .env.production.example .env.production   # edit API_KEY and values
+npm run prod:config                            # validate compose config
+npm run prod:up                                # internal app + mongo
+npm run prod:logs
+npm run prod:down
+```
+
+The prod profile publishes no app or Mongo ports. It is a prepared skeleton: Caddy/TLS, backups and monitoring are the next stage. The app container is not reachable from outside until a reverse proxy is added.
+
+`API_KEY` is required in `.env.production`; the dev default `dev-key-change-me` is ignored there. The image contains the UI too, so the same URL serves both.
 
 ## Web UI
 
@@ -55,6 +79,7 @@ Behaviour:
 - **Profile** — `/users/:id` shows your role, time zone, registration date and statistics (day, streaks, weekly goals). Only your own id is accessible; other ids redirect to your profile.
 - **Settings** — `/profile` changes password and time zone. Changing the zone affects future day boundaries only; past days keep their calendar dates.
 - **Admin calendar** — the user card has a read-only week strip, day list and weekly goals; `?date=YYYY-MM-DD` keeps the selected day in the URL.
+- **Mobile** — 320–430 px: 44 px tap targets, 16 px form fields, two-row week strip, admin cards instead of the table; layout checks live in `test/e2e`.
 
 Every user has a personal profile with statistics at `/users/:id` (own id only); an extended dashboard with calendars and trends is planned.
 
@@ -100,7 +125,7 @@ Every user has a personal profile with statistics at `/users/:id` (own id only);
 | `GET` | `/api/weeks/:week` | session / service | weekly goals (`YYYY-Www`) |
 | `PATCH` | `/api/week-instances/:id` | session / service | `{ status: "closed" \| "open" }` |
 | `GET` | `/api/series` | session / service | active and stopped series |
-| `PATCH` | `/api/series/:id` | session / service | title / target / recurrence; future only |
+| `PATCH` | `/api/series/:id` | session / service | title / target / recurrence; changes affect future materialisation, existing instances keep snapshots |
 | `DELETE` | `/api/series/:id` | session / service | stop from today, keep the past |
 | `DELETE` | `/api/series/:id?from=YYYY-MM-DD` | session / service | stop from that date (today or future), keep earlier days |
 
@@ -199,7 +224,7 @@ curl -s -H "x-api-key: $API_KEY" "$BASE/api/admin/users"
 - `users.timezone` (IANA) decides what "today" means and which day a mutation belongs to.
 - Changing the time zone does not rewrite history: instances and events already carry their calendar date.
 - Weeks start on Monday; the week key is ISO (`2026-W47`).
-- Deleted occurrences stay in the database as soft-deleted rows, so later materialisation does not bring them back.
+- Deleted occurrences are soft-deleted, so later materialisation does not bring them back. Tombstones are purged when their series is stopped.
 
 ## How days are materialised
 
@@ -211,8 +236,8 @@ Instances are created lazily when a day, week or range is requested (`$setOnInse
 - **Sessions** — 32-byte opaque token in an `HttpOnly`, `SameSite=Lax` cookie; only the SHA-256 hash is stored; 7-day sliding expiry with a TTL index.
 - **CSRF** — `SameSite=Lax` plus `Origin`/`Host` checks on unsafe cookie-authenticated requests.
 - **No enumeration** — unknown users look like wrong passwords; foreign day/task ids return 404.
-- **Rate limiting** — 10 failed logins per 15 minutes per IP+username and 10 wrong current passwords per session (in-memory).
-- **Authorization** — `src/policy.js` is the single source of rules; the service key is a trusted credential documented as such.
+- **Rate limiting** — 10 failed logins per 15 minutes per IP+username and 10 wrong current passwords per user (in-memory).
+- **Authorization** — `src/policy.js` covers the admin surface; day/series ownership is enforced in services. The service key is a trusted credential documented as such.
 
 **Known limitations:** no password reset; exactly one admin; the personal profile has no calendar or trend charts yet (planned).
 
@@ -227,7 +252,7 @@ npm run lint            # ESLint (flat config)
 npm run format:check    # Prettier
 ```
 
-First mobile run: `npx playwright install chromium webkit`. Manual visual review: `VISUAL=1 npx playwright test test/e2e/visual.spec.js`.
+First mobile run: `npx playwright install --with-deps chromium webkit`. Manual visual review: `VISUAL=1 npx playwright test test/e2e/visual.spec.js`.
 
 **314 node-тестов** и отдельная мобильная e2e-матрица:
 
@@ -292,7 +317,7 @@ Back up first if the data matters: `docker compose exec mongo mongodump --db tas
 
 - **`API_KEY is required`** — copy `.env.example` to `.env`.
 - **`ECONNREFUSED 127.0.0.1:27017`** — `npm run mongo:up`.
-- **`EADDRINUSE :3000`** — `docker compose stop app` or change `PORT`.
+- **`EADDRINUSE :3000`** — stop `dev:stack`/`npm run dev` or change `PORT`.
 - **Forgot the password** — no reset flow; register a new account or edit the hash manually.
 - **Login redirects in a loop** — cookies blocked, or `COOKIE_SECURE=true` over plain HTTP.
 - **A day looks empty** — recurring series only materialise from their `startDate`; check the series start.
@@ -311,7 +336,7 @@ Back up first if the data matters: `docker compose exec mongo mongodump --db tas
 
 **Выполнено:** [plan-calendar](docs/plan-calendar.md) — дни/recurrence/TZ; [plan-users](docs/plan-users.md) — аккаунты и изоляция; [plan-edits](docs/plan-edits.md) — вчерашний день, недельная статистика, формы; [plan-next](docs/plan-next.md) — админ-календарь, тесты, покрытие, билдеры; [plan-self-profile](docs/plan-self-profile.md) — личный профиль `/users/:id`; [plan-code-health](docs/plan-code-health.md) — этапы 0–6; [plan-mobile](docs/plan-mobile.md) — мобильная адаптация и Playwright-геометрия.
 
-**Открыто:** [plan-release](docs/plan-release.md) — production-подготовка и деплой; продуктовые пункты 1–4 ниже; ручной прогон на реальных iPhone/Android.
+**Открыто:** [plan-release](docs/plan-release.md) — production-подготовка и деплой; продуктовые пункты 1–5 ниже; ручной прогон на реальных iPhone/Android.
 
 Правила для агентов и разработчиков: [AGENTS.md](AGENTS.md).
 
@@ -319,5 +344,6 @@ Back up first if the data matters: `docker compose exec mongo mongodump --db tas
 2. Месячная сетка календаря поверх недельной полосы.
 3. Перенос задания на другой день (правка сегодня/вчера уже есть).
 4. Напоминания/уведомления.
+5. **PWA + Web Push для iOS** — установка на экран «Домой» и push-напоминания; зафиксировано как backlog в [docs/plan-pwa-push.md](docs/plan-pwa-push.md).
 
 **Playwright:** в B2–C4 был отклонён как общая E2E-инфраструктура; 2026-11-25 согласовано ограниченное исключение — мобильные layout-тесты в `test/e2e`, с 2026-11-26 они входят в CI обязательным job, см. [docs/plan-mobile.md](docs/plan-mobile.md).

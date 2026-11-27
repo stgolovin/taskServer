@@ -11,7 +11,7 @@
 | Вопрос | Решение |
 | --- | --- |
 | Mobile e2e | **В CI, обязательный job**: Chromium + WebKit, `npm run test:mobile`, без Mongo |
-| Docker | **Только build** (`docker build`), без registry и push |
+| Docker | **Build + validate compose config**, без registry и push |
 | Node | Матрица **22.x и 24.x** |
 | MongoDB | Service-контейнер `mongo:7`, healthcheck |
 | Coverage | `REQUIRE_DB=1 npm run test:coverage`, пороги 95/85/90 |
@@ -212,6 +212,6 @@ steps:
 - Workflow: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml), коммит `ecdede8`.
 - Jobs: `quality`, `test (22.x)`, `test (24.x)`, `mobile`, `docker` — зелёные на `main`.
 - Mobile e2e: обязательный job; первый прогон поймал ширину tap-target 41.95 px у `.user-card-name`; исправлено `min-width: var(--tap)` в `public/styles.css` (коммит `8256ba3`).
-- Локально: 312 node-тестов; mobile — 75 passed / 36 skipped.
+- Локально: 314 node-тестов; mobile — 75 passed / 36 skipped.
 - Мобильные браузеры в CI: Chromium + WebKit; артефакты `test-results` при падении, coverage — artifact.
 - **Не сделано:** branch protection с обязательными checks — ручной шаг в настройках GitHub.

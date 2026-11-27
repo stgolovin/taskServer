@@ -2,8 +2,6 @@ services:
   mongo:
     image: mongo:7
     restart: unless-stopped
-    ports:
-      - "27017:27017" # exposed so tests and local `npm start` can reach it
     volumes:
       - mongo-data:/data/db
     healthcheck:
@@ -16,13 +14,13 @@ services:
   app:
     build: .
     restart: unless-stopped
-    ports:
-      - "3000:3000"
+    expose:
+      - "3000"
     environment:
       NODE_ENV: production
       PORT: 3000
       MONGODB_URI: mongodb://mongo:27017
-      MONGODB_DB: tasks
+      MONGODB_DB: ${MONGODB_DB:-tasks}
       API_KEY: ${API_KEY:-dev-key-change-me}
       REGISTRATION_OPEN: ${REGISTRATION_OPEN:-true}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
@@ -31,7 +29,13 @@ services:
       mongo:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
       interval: 30s
       timeout: 5s
       retries: 3

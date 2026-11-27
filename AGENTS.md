@@ -14,7 +14,8 @@
 5. [docs/plan-next.md](docs/plan-next.md) — админ-календарь, покрытие, тестовые билдеры.
 6. [docs/plan-self-profile.md](docs/plan-self-profile.md) — личный профиль `/users/:id`.
 7. [docs/plan-mobile.md](docs/plan-mobile.md) — мобильная адаптация, e2e-геометрия, M7.
-8. [docs/test-audit.md](docs/test-audit.md) — история аудита тестов.
+8. [docs/plan-pwa-push.md](docs/plan-pwa-push.md) — backlog: PWA и Web Push для iOS.
+9. [docs/test-audit.md](docs/test-audit.md) — история аудита тестов.
 
 Планы — это **журнал принятых решений**, а не черновики. Не переписывай историю; добавляй статус/новый раздел.
 Если задача противоречит плану — спроси пользователя, а не выбирай молча.
@@ -35,9 +36,11 @@ Dev-зависимости для линтинга/тестов допустим
 
 ```bash
 npm install
-npm run mongo:up          # MongoDB для тестов и локального запуска
-npm run dev               # локальная разработка
-npm start                 # production-запуск
+npm run dev:up            # MongoDB в Docker на 127.0.0.1:27017
+npm run dev               # локальная разработка (app на хосте)
+npm run dev:stack         # app+mongo в Docker на 127.0.0.1
+npm run mongo:up          # alias для dev:up
+npm start                 # локальный production-режим
 
 npm test                  # быстрый набор
 npm run test:coverage     # покрытие + пороги 95/85/90
@@ -47,6 +50,7 @@ npm run lint              # ESLint
 npm run format:check      # Prettier check
 npm run format            # Prettier write
 
+npm run prod:config       # проверить production compose-каркас
 npm run db:wipe           # dry-run, ничего не удаляет
 npm run db:wipe -- --yes  # destructive: удаляет пользовательские данные
 ```
