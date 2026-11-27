@@ -69,6 +69,7 @@ export async function createTestServer({ dbName, start = '2026-11-22T12:00:00.00
     if (process.env.REQUIRE_DB === '1') throw new Error(message, { cause: error });
     return {
       skipReason: message,
+      clock: createClock(start),
       reset: async () => {},
       close: async () => {},
     };
