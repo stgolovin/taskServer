@@ -8,6 +8,7 @@ const dayFormatter = new Intl.DateTimeFormat('ru-RU', {
 });
 
 const weekdayFormatter = new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC', weekday: 'short' });
+const monthFormatter = new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC', month: 'long', year: 'numeric' });
 
 const zoneFormatters = new Map();
 
@@ -40,12 +41,33 @@ export function startOfWeek(dateStr) {
   return addDays(dateStr, -weekdayOf(dateStr));
 }
 
+export function startOfMonth(dateStr) {
+  return `${dateStr.slice(0, 7)}-01`;
+}
+
+export function endOfMonth(dateStr) {
+  const [year, month] = dateStr.slice(0, 7).split('-').map(Number);
+  return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+}
+
+export function addMonths(dateStr, amount) {
+  const [year, month, day] = dateStr.split('-').map(Number);
+  const target = new Date(Date.UTC(year, month - 1 + amount, 1));
+  const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  const safeDay = Math.min(day, lastDay);
+  return new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth(), safeDay)).toISOString().slice(0, 10);
+}
+
 export function formatDay(dateStr) {
   return dayFormatter.format(new Date(`${dateStr}T12:00:00.000Z`));
 }
 
 export function formatWeekday(dateStr) {
   return weekdayFormatter.format(new Date(`${dateStr}T12:00:00.000Z`));
+}
+
+export function formatMonth(dateStr) {
+  return monthFormatter.format(new Date(`${startOfMonth(dateStr)}T12:00:00.000Z`));
 }
 
 function isDate(value) {

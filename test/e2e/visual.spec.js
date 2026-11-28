@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { openAddForm, openAdmin, openDay, openProfile } from './support.js';
+import { openAddForm, openAdmin, openDay, openProfile, openSelf } from './support.js';
 
 /**
  * Manual visual review only: `VISUAL=1 npx playwright test test/e2e/visual.spec.js`.
@@ -18,6 +18,9 @@ test('capture mobile and desktop screens', async ({ page }, testInfo) => {
   await openDay(page);
   await page.screenshot({ path: `${DIR}/day-${suffix}.png`, fullPage: true });
 
+  await page.locator('#month-toggle').click();
+  await page.screenshot({ path: `${DIR}/month-${suffix}.png`, fullPage: true });
+
   await openAddForm(page);
   await page.screenshot({ path: `${DIR}/add-${suffix}.png`, fullPage: true });
 
@@ -31,6 +34,9 @@ test('capture mobile and desktop screens', async ({ page }, testInfo) => {
 
   await openProfile(page);
   await page.screenshot({ path: `${DIR}/profile-${suffix}.png`, fullPage: true });
+
+  await openSelf(page);
+  await page.screenshot({ path: `${DIR}/dashboard-${suffix}.png`, fullPage: true });
 
   await openAdmin(page);
   await page.screenshot({ path: `${DIR}/admin-${suffix}.png`, fullPage: true });

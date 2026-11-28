@@ -27,6 +27,30 @@
 
       <section id="day-view" hidden aria-labelledby="day-title">
         <nav id="week-strip" class="week-strip" aria-label="Неделя"></nav>
+        <div id="month-panel" class="month-panel" hidden></div>
+
+        <div class="calendar-toggle-row">
+          <button
+            id="month-toggle"
+            class="month-toggle"
+            type="button"
+            aria-label="Показать месяц"
+            title="Показать месяц"
+            aria-expanded="false"
+            aria-controls="month-panel"
+          >
+            <svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" focusable="false">
+              <path
+                d="M4 7l5 5 5-5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.1"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
+        </div>
 
         <header class="day-head">
           <h2 id="day-title" class="day-title"></h2>

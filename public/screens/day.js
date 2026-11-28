@@ -1,4 +1,4 @@
-import { addDays, startOfWeek } from '../lib/dates.js';
+import { addDays, addMonths, endOfMonth, startOfMonth, startOfWeek } from '../lib/dates.js';
 import { createDayView } from '../lib/day-view.js';
 import { isUnauthorized, toUiError } from '../lib/ui-error.js';
 
@@ -25,6 +25,44 @@ export function createDayScreen({ doc, client, store, dispatch, handleUnauthoriz
   async function reload() {
     const { day } = store.getState();
     if (day.date) await load(day.date);
+  }
+
+  function reportMonthError(error) {
+    if (isUnauthorized(error)) {
+      void handleUnauthorized();
+      return;
+    }
+    dispatch({ type: 'day/monthLoadFailed', error: toUiError(error) });
+  }
+
+  async function loadMonth(start) {
+    dispatch({ type: 'day/monthLoadStarted', start });
+    try {
+      const days = await client.days.getRange(start, endOfMonth(start));
+      dispatch({ type: 'day/monthLoaded', start, days });
+    } catch (error) {
+      reportMonthError(error);
+    }
+  }
+
+  function toggleMonth() {
+    const { month, date, today } = store.getState().day;
+    if (month.open) {
+      dispatch({ type: 'day/monthClosed' });
+      return;
+    }
+    const start = startOfMonth(date ?? today);
+    void loadMonth(start);
+  }
+
+  function stepMonth(step) {
+    const { month } = store.getState().day;
+    if (!month.start) return;
+    void loadMonth(addMonths(month.start, step));
+  }
+
+  function closeMonth() {
+    dispatch({ type: 'day/monthClosed' });
   }
 
   function reportError(error, scope = 'page') {
@@ -67,6 +105,9 @@ export function createDayScreen({ doc, client, store, dispatch, handleUnauthoriz
     onStopSeriesFrom: (seriesId, date) => void mutate(() => client.days.stopSeries(seriesId, date)),
     onWeekToggle: (id, status) => void mutate(() => client.days.setWeekStatus(id, status)),
     onAdd: (date, body) => void addTask(date, body),
+    onMonthToggle: () => toggleMonth(),
+    onMonthStep: (step) => stepMonth(step),
+    onMonthClose: () => closeMonth(),
   });
 
   function render(state) {

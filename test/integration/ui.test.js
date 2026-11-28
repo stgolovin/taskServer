@@ -482,6 +482,96 @@ describe('day screen', () => {
   });
 });
 
+describe('month panel', () => {
+  it('is hidden until toggled, then loads the selected month', async () => {
+    const api = createFakeApi();
+    const { doc } = await mount({ api });
+    const toggle = doc.getElementById('month-toggle');
+    const panel = doc.getElementById('month-panel');
+
+    const week = doc.getElementById('week-strip');
+    assert.equal(panel.hidden, true);
+    assert.equal(week.hidden, false);
+    assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+    assert.ok(toggle.querySelector('svg'));
+    assert.equal(toggle.textContent.trim(), '');
+
+    toggle.click();
+    await settle();
+
+    assert.equal(panel.hidden, false);
+    assert.equal(week.hidden, true);
+    assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+    assert.equal(toggle.getAttribute('aria-label'), 'Показать неделю');
+    assert.equal(api.calls.range, 2);
+    assert.match(panel.textContent, /ноябрь 2026/i);
+    assert.equal(doc.querySelectorAll('.month-day[data-date]').length, 30);
+    assert.equal(doc.querySelector('.month-day[href="/day/2026-11-22"]').getAttribute('aria-current'), 'date');
+  });
+
+  it('navigates months and closes with Escape', async () => {
+    const api = createFakeApi();
+    const { doc } = await mount({ api });
+    doc.getElementById('month-toggle').click();
+    await settle();
+
+    doc.querySelector('[data-month-step="1"]').click();
+    await settle();
+    assert.match(doc.getElementById('month-panel').textContent, /декабрь 2026/i);
+
+    fire(doc.body, 'keydown', { key: 'Escape' });
+    await settle();
+    assert.equal(doc.getElementById('month-panel').hidden, true);
+    assert.equal(doc.getElementById('week-strip').hidden, false);
+    assert.equal(doc.getElementById('month-toggle').getAttribute('aria-expanded'), 'false');
+    assert.equal(doc.getElementById('month-toggle').getAttribute('aria-label'), 'Показать месяц');
+  });
+
+  it('shows a month load error in the panel', async () => {
+    const api = createFakeApi();
+    const { doc } = await mount({ api });
+    api.days.getRange = async () => {
+      throw new ApiError('internal_error', 'Нет месяца', { status: 500 });
+    };
+
+    doc.getElementById('month-toggle').click();
+    await settle();
+
+    const panel = doc.getElementById('month-panel');
+    assert.equal(panel.hidden, false);
+    assert.match(panel.textContent, /Не удалось загрузить месяц/);
+    assert.equal(panel.querySelector('[role="alert"]') !== null, true);
+  });
+
+  it('closes the month when a day is selected', async () => {
+    const api = createFakeApi();
+    const { doc, window } = await mount({ api });
+    doc.getElementById('month-toggle').click();
+    await settle();
+
+    doc.querySelector('.month-day[href="/day/2026-11-23"]').click();
+    await settle();
+
+    assert.equal(window.location.pathname, '/day/2026-11-23');
+    assert.equal(doc.getElementById('month-panel').hidden, true);
+    assert.equal(doc.getElementById('week-strip').hidden, false);
+  });
+
+  it('collapses back to the week on the toggle', async () => {
+    const api = createFakeApi();
+    const { doc } = await mount({ api });
+    const toggle = doc.getElementById('month-toggle');
+    toggle.click();
+    await settle();
+    assert.equal(doc.getElementById('week-strip').hidden, true);
+
+    toggle.click();
+    await settle();
+    assert.equal(doc.getElementById('month-panel').hidden, true);
+    assert.equal(doc.getElementById('week-strip').hidden, false);
+  });
+});
+
 describe('profile', () => {
   it('saves the time zone', async () => {
     const api = createFakeApi();
@@ -541,7 +631,10 @@ describe('self profile', () => {
     assert.equal(doc.querySelector('#self-content .admin-calendar'), null);
     assert.equal(doc.querySelector('#self-content [data-action]'), null);
     assert.equal(doc.querySelector('#self-content .actions-row'), null);
-    assert.equal(api.calls.meStats, 1);
+    assert.ok(doc.querySelector('#self-content .heatmap'));
+    assert.ok(doc.querySelector('#self-content .daily-chart'));
+    assert.match(doc.getElementById('self-content').textContent, /Недельные цели/);
+    assert.equal(api.calls.meDashboard, 1);
   });
 
   it('redirects a foreign id to the own profile', async () => {
@@ -554,7 +647,7 @@ describe('self profile', () => {
     assert.equal(window.location.pathname, `/users/${regularUser.id}`);
     assert.match(doc.getElementById('self-content').textContent, /alice/);
     assert.doesNotMatch(doc.getElementById('self-content').textContent, /boss/);
-    assert.equal(api.calls.meStats, 1);
+    assert.equal(api.calls.meDashboard, 1);
   });
 
   it('redirects an anonymous visitor to login', async () => {
@@ -595,7 +688,7 @@ describe('self profile', () => {
 
   it('shows a profile API error', async () => {
     const api = createFakeApi({
-      failures: { meStats: new ApiError('internal_error', 'Нет статистики', { status: 500 }) },
+      failures: { meDashboard: new ApiError('internal_error', 'Нет статистики', { status: 500 }) },
     });
     const { doc, app } = await mount({ api });
 

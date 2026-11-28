@@ -1,4 +1,5 @@
 import { capitalizeDay, dayStateText, renderTaskRow, renderWeekStrip, renderWeeklyGoalRow } from './day-render.js';
+import { renderMonthPanel } from './month-view.js';
 import { el } from './dom.js';
 
 const REPEAT_OPTIONS = [
@@ -26,6 +27,8 @@ export function createDayView(doc, handlers = {}) {
   const formWrap = doc.getElementById('add-task-wrap');
   const pastNote = doc.getElementById('past-note');
   const seal = doc.getElementById('day-seal');
+  const monthToggle = doc.getElementById('month-toggle');
+  const monthPanel = doc.getElementById('month-panel');
 
   let lastState = null;
   let renderedDate = null;
@@ -208,6 +211,32 @@ export function createDayView(doc, handlers = {}) {
     return formEl;
   }
 
+  function renderMonth(state) {
+    if (!monthToggle || !monthPanel) return;
+    const month = state.month ?? { open: false };
+    const open = Boolean(month.open);
+    const label = open ? 'Показать неделю' : 'Показать месяц';
+    monthToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    monthToggle.setAttribute('aria-label', label);
+    monthToggle.title = label;
+    strip.hidden = open;
+    monthPanel.hidden = !open;
+    if (!open) return;
+
+    const focusedStep = doc.activeElement?.closest?.('[data-month-step]')?.dataset.monthStep;
+    monthPanel.replaceChildren(
+      renderMonthPanel(doc, {
+        monthStart: month.start,
+        days: month.days,
+        selected: state.date,
+        today: state.today,
+        loading: month.loading,
+        error: month.error,
+      }),
+    );
+    if (focusedStep) monthPanel.querySelector(`[data-month-step="${focusedStep}"]`)?.focus();
+  }
+
   function render(state) {
     lastState = state;
 
@@ -274,6 +303,7 @@ export function createDayView(doc, handlers = {}) {
 
     title.textContent = capitalizeDay(state.date);
     stateText.textContent = dayStateText(state);
+    renderMonth(state);
 
     strip.replaceChildren(
       renderWeekStrip(doc, {
@@ -356,6 +386,23 @@ export function createDayView(doc, handlers = {}) {
       default:
         break;
     }
+  });
+
+  monthToggle?.addEventListener('click', () => {
+    handlers.onMonthToggle?.();
+  });
+
+  monthPanel?.addEventListener('click', (event) => {
+    const button = event.target.closest?.('button[data-month-step]');
+    if (!button) return;
+    event.preventDefault();
+    handlers.onMonthStep?.(Number(button.dataset.monthStep));
+  });
+
+  doc.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !lastState?.month?.open) return;
+    event.preventDefault();
+    handlers.onMonthClose?.();
   });
 
   weeklyList.addEventListener('click', (event) => {
