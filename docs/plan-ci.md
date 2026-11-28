@@ -212,6 +212,6 @@ steps:
 - Workflow: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml), коммит `ecdede8`.
 - Jobs: `quality`, `test (22.x)`, `test (24.x)`, `mobile`, `docker` — зелёные на `main`.
 - Mobile e2e: обязательный job; первый прогон поймал ширину tap-target 41.95 px у `.user-card-name`; исправлено `min-width: var(--tap)` в `public/styles.css` (коммит `8256ba3`).
-- Локально: 314 node-тестов; mobile — 75 passed / 36 skipped.
+- Локально: 328 node-тестов; mobile — 92 passed / 40 skipped.
 - Мобильные браузеры в CI: Chromium + WebKit; артефакты `test-results` при падении, coverage — artifact.
 - **Не сделано:** branch protection с обязательными checks — ручной шаг в настройках GitHub.
