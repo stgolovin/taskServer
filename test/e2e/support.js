@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
-import { regularUser } from '../helpers/fake-api.js';
+import { addDays } from '../../public/lib/dates.js';
+import { makeActivity, regularUser } from '../helpers/fake-api.js';
 import {
   ADMIN_TARGET_ID,
   makeAdminTargetUser,
@@ -57,7 +58,15 @@ export async function mockApi(page, scenario = {}) {
     }
 
     if (method === 'GET' && path === '/api/days') {
-      return json(route, 200, { data: week });
+      const from = url.searchParams.get('from');
+      const to = url.searchParams.get('to');
+      if (!from || !to) return json(route, 200, { data: week });
+      const byDate = new Map(week.map((item) => [item.date, item]));
+      const days = [];
+      for (let date = from; date <= to; date = addDays(date, 1)) {
+        days.push(byDate.get(date) ?? { date, total: 0, closed: 0, skipped: 0, open: 0, status: 'empty' });
+      }
+      return json(route, 200, { data: days });
     }
 
     const dayMatch = path.match(/^\/api\/days\/(\d{4}-\d{2}-\d{2})$/);
@@ -76,6 +85,12 @@ export async function mockApi(page, scenario = {}) {
 
     if (method === 'GET' && path === '/api/me/stats') {
       return json(route, 200, { data: { user, stats: { ...selfStats } } });
+    }
+
+    if (method === 'GET' && path === '/api/me/dashboard') {
+      return json(route, 200, {
+        data: { user, stats: { ...selfStats }, activity: makeActivity() },
+      });
     }
 
     if (method === 'GET' && path === '/api/admin/users') {

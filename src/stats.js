@@ -2,7 +2,7 @@
  * Statistics over day instances and weekly goals. Dates are stored in the
  * user's calendar already; the user's time zone only decides "today".
  */
-import { addDays, daysSince, eachDate, previousWeekKey, todayIn, weekKey } from './domain/time.js';
+import { addDays, daysSince, eachDate, previousWeekKey, todayIn, weekKey, weekStart } from './domain/time.js';
 
 /** Consecutive closed non-empty days; today may still be open without breaking. */
 export function computeStatusStreak(statuses, today) {
@@ -39,6 +39,52 @@ export function averagePerDay(totalCompletions, registeredAt, now) {
   return Math.round((totalCompletions / daysSince(registeredAt, now)) * 10) / 10;
 }
 
+/** Read-only daily history for the dashboard; no materialisation. */
+export function buildDayHistory(rows, from, to) {
+  const byDate = new Map(rows.map((row) => [row._id.date, row]));
+  return eachDate(from, to).map((date) => {
+    const row = byDate.get(date);
+    const total = row?.total ?? 0;
+    const closed = row?.closedCount ?? row?.closed ?? 0;
+    const skipped = row?.skipped ?? 0;
+    const open = total - closed - skipped;
+    return {
+      date,
+      total,
+      closed,
+      skipped,
+      open,
+      status: total === 0 ? 'empty' : open === 0 ? 'closed' : 'open',
+    };
+  });
+}
+
+/** Read-only weekly history for the dashboard; empty weeks are included. */
+export function buildWeekHistory(rows, weekKeys) {
+  const byWeek = new Map();
+  for (const row of rows) {
+    const entry = byWeek.get(row.week) ?? { total: 0, closed: 0 };
+    entry.total += 1;
+    if (row.status === 'closed') entry.closed += 1;
+    byWeek.set(row.week, entry);
+  }
+
+  return weekKeys.map((week) => {
+    const entry = byWeek.get(week) ?? { total: 0, closed: 0 };
+    const open = entry.total - entry.closed;
+    const start = weekStart(week);
+    return {
+      week,
+      start,
+      end: addDays(start, 6),
+      total: entry.total,
+      closed: entry.closed,
+      open,
+      status: entry.total === 0 ? 'empty' : open === 0 ? 'closed' : 'open',
+    };
+  });
+}
+
 const EMPTY_WEEKLY = Object.freeze({
   weeklyPlanned: 0,
   weeklyClosed: 0,
@@ -54,11 +100,12 @@ export function createStatsService({
   periodDays = 30,
   periodWeeks = 4,
   streakWeeks = 8,
+  historyWeeks = 12,
 }) {
-  function weekKeysFor(today) {
+  function weekKeysFor(today, count = streakWeeks) {
     const keys = [];
     let cursor = weekKey(today);
-    for (let index = 0; index < streakWeeks && cursor; index += 1) {
+    for (let index = 0; index < count && cursor; index += 1) {
       keys.unshift(cursor);
       cursor = previousWeekKey(cursor);
     }
@@ -112,7 +159,7 @@ export function createStatsService({
     const dayRows = eachDate(from, today).map((date) => {
       const row = byDate.get(date);
       const total = row?.total ?? 0;
-      const closed = row?.closedCount ?? 0;
+      const closed = row?.closedCount ?? row?.closed ?? 0;
       const skipped = row?.skipped ?? 0;
       const open = total - closed - skipped;
       const status = total === 0 ? 'empty' : open === 0 ? 'closed' : 'open';
@@ -208,5 +255,27 @@ export function createStatsService({
     return result;
   }
 
-  return { forUsers };
+  async function historyForUser(user) {
+    const now = clock();
+    const today = todayIn(user.timezone ?? 'UTC', now);
+    const currentWeek = weekKey(today);
+    const weekKeys = weekKeysFor(today, historyWeeks);
+    const from = addDays(weekStart(weekKeys[0]), 0);
+    const to = addDays(weekStart(weekKeys[weekKeys.length - 1]), 6);
+
+    const [dayRows, weekRows] = await Promise.all([
+      days.summariesForUsers([user._id], from, to),
+      weeks ? weeks.findRangeForUsers([user._id], weekKeys[0], currentWeek) : [],
+    ]);
+
+    return {
+      today,
+      from,
+      to,
+      days: buildDayHistory(dayRows, from, to),
+      weeks: buildWeekHistory(weekRows, weekKeys),
+    };
+  }
+
+  return { forUsers, historyForUser };
 }

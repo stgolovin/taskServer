@@ -16,6 +16,7 @@ export const initialAdmin = Object.freeze({
 export const initialProfile = Object.freeze({
   user: null,
   stats: null,
+  activity: null,
   loading: false,
   error: null,
 });
@@ -33,6 +34,13 @@ export const initialDay = Object.freeze({
   weekStart: null,
   weekEnd: null,
   weekEditable: false,
+  month: {
+    open: false,
+    start: null,
+    days: [],
+    loading: false,
+    error: null,
+  },
   loading: false,
   error: null,
   errorScope: null,
@@ -65,7 +73,13 @@ export function authReducer(state = initialAuth, action) {
 export function dayReducer(state = initialDay, action) {
   switch (action.type) {
     case 'day/loadStarted':
-      return { ...state, loading: true, error: null, errorScope: null };
+      return {
+        ...state,
+        loading: true,
+        error: null,
+        errorScope: null,
+        month: { ...state.month, open: false, error: null },
+      };
     case 'day/loaded':
       return {
         ...state,
@@ -84,6 +98,30 @@ export function dayReducer(state = initialDay, action) {
       return { ...state, error: action.error, errorScope: action.scope ?? 'page' };
     case 'day/clearError':
       return { ...state, error: null, errorScope: null };
+    case 'day/monthLoadStarted':
+      return {
+        ...state,
+        month: { ...state.month, open: true, start: action.start, loading: true, error: null },
+      };
+    case 'day/monthLoaded':
+      return {
+        ...state,
+        month: {
+          ...state.month,
+          open: true,
+          start: action.start,
+          days: action.days,
+          loading: false,
+          error: null,
+        },
+      };
+    case 'day/monthLoadFailed':
+      return {
+        ...state,
+        month: { ...state.month, open: true, loading: false, error: action.error },
+      };
+    case 'day/monthClosed':
+      return { ...state, month: { ...state.month, open: false, error: null } };
     default:
       return state;
   }
@@ -94,7 +132,14 @@ export function profileReducer(state = initialProfile, action) {
     case 'profile/loadStarted':
       return { ...state, loading: true, error: null };
     case 'profile/loaded':
-      return { ...state, loading: false, error: null, user: action.user, stats: action.stats };
+      return {
+        ...state,
+        loading: false,
+        error: null,
+        user: action.user,
+        stats: action.stats,
+        activity: action.activity ?? null,
+      };
     case 'profile/loadFailed':
       return { ...state, loading: false, error: action.error };
     default:

@@ -80,6 +80,34 @@ describe('day reducer', () => {
     assert.equal(state.loading, false);
   });
 
+  it('opens, loads and closes the month panel', () => {
+    const started = dayReducer(initialDay, { type: 'day/monthLoadStarted', start: '2026-11-01' });
+    assert.equal(started.month.open, true);
+    assert.equal(started.month.loading, true);
+    assert.equal(started.month.start, '2026-11-01');
+
+    const loaded = dayReducer(started, {
+      type: 'day/monthLoaded',
+      start: '2026-11-01',
+      days: [{ date: '2026-11-01' }],
+    });
+    assert.equal(loaded.month.loading, false);
+    assert.equal(loaded.month.days.length, 1);
+
+    const failed = dayReducer(loaded, { type: 'day/monthLoadFailed', error: { message: 'boom' } });
+    assert.equal(failed.month.error.message, 'boom');
+
+    const closed = dayReducer(failed, { type: 'day/monthClosed' });
+    assert.equal(closed.month.open, false);
+    assert.equal(closed.month.error, null);
+  });
+
+  it('closes the month when a day starts loading', () => {
+    const open = dayReducer(initialDay, { type: 'day/monthLoadStarted', start: '2026-11-01' });
+    const next = dayReducer(open, { type: 'day/loadStarted' });
+    assert.equal(next.month.open, false);
+  });
+
   it('records failures and clears errors', () => {
     const failed = dayReducer(initialDay, { type: 'day/loadFailed', error: { message: 'boom' } });
     assert.equal(failed.loading, false);
@@ -114,10 +142,12 @@ describe('profile reducer', () => {
       type: 'profile/loaded',
       user: { id: 'u1' },
       stats: { totalTasks: 1 },
+      activity: { days: [{ date: '2026-11-22' }], weeks: [] },
     });
     assert.equal(loaded.loading, false);
     assert.equal(loaded.user.id, 'u1');
     assert.equal(loaded.stats.totalTasks, 1);
+    assert.equal(loaded.activity.days.length, 1);
   });
 
   it('keeps the error on failure', () => {

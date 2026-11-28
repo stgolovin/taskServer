@@ -61,6 +61,9 @@ export function createApi({ basePath = '/api', fetchImpl = globalThis.fetch } = 
       async stats() {
         return (await request('/me/stats'))?.data ?? null;
       },
+      async dashboard() {
+        return (await request('/me/dashboard'))?.data ?? null;
+      },
     },
     auth: {
       async me() {

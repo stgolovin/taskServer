@@ -72,4 +72,36 @@ describe('self statistics API', { skip: skipReason }, () => {
   it('rejects the service key without a session', async () => {
     await request(app).get('/api/me/stats').set('x-api-key', server.config.apiKey).expect(401);
   });
+
+  it('requires a session for the dashboard', async () => {
+    await request(app).get('/api/me/dashboard').expect(401);
+    await request(app).get('/api/me/dashboard').set('x-api-key', server.config.apiKey).expect(401);
+  });
+
+  it('returns 84 days and 12 weeks of activity without writing', async () => {
+    const alice = await server.createUser('alice', { timezone: 'UTC' });
+    const series = await server.seedSeries(alice);
+    await server.seedDayInstance(alice, series._id, { date: '2026-11-22', status: 'closed' });
+    await server.seedDayInstance(alice, series._id, { date: '2026-11-21', status: 'closed' });
+    await server.seedWeekInstance(alice, series._id, '2026-W47', { status: 'closed' });
+    const agent = await server.loginAs('alice');
+    const before = await server.dayInstances.collection.countDocuments({ userId: alice._id });
+
+    const res = await agent.get(`/api/me/dashboard?userId=000000000000000000000000`).expect(200);
+    const { user, stats, activity } = res.body.data;
+
+    assert.equal(user.username, 'alice');
+    assert.equal('passwordHash' in user, false);
+    assert.equal(stats.totalTasks, 1);
+    assert.equal(activity.today, '2026-11-22');
+    assert.equal(activity.days.length, 84);
+    assert.equal(activity.days[0].date, '2026-08-31');
+    assert.equal(activity.days.at(-1).date, '2026-11-22');
+    assert.equal(activity.weeks.length, 12);
+    assert.equal(activity.weeks.at(-1).week, '2026-W47');
+    assert.equal(activity.weeks.at(-1).status, 'closed');
+
+    const after = await server.dayInstances.collection.countDocuments({ userId: alice._id });
+    assert.equal(after, before);
+  });
 });

@@ -16,7 +16,9 @@ export function createSelfScreen({ doc, client, dispatch, store, handleUnauthori
     const profile = store.getState().profile;
 
     if (profile.user && profile.stats) {
-      content.replaceChildren(renderSelfProfile(doc, { user: profile.user, stats: profile.stats }));
+      content.replaceChildren(
+        renderSelfProfile(doc, { user: profile.user, stats: profile.stats, activity: profile.activity }),
+      );
       return;
     }
 
@@ -30,9 +32,9 @@ export function createSelfScreen({ doc, client, dispatch, store, handleUnauthori
     renderContent();
 
     try {
-      const data = await client.me.stats();
+      const data = await client.me.dashboard();
       if (!data) throw new ApiError('internal_error', UNKNOWN_MESSAGE, { status: 0 });
-      dispatch({ type: 'profile/loaded', user: data.user, stats: data.stats });
+      dispatch({ type: 'profile/loaded', user: data.user, stats: data.stats, activity: data.activity });
       renderContent();
       setStatus('');
     } catch (error) {

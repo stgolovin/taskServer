@@ -1,8 +1,9 @@
+import { renderDashboard } from './dashboard-view.js';
 import { el } from './dom.js';
 import { formatDate, renderStatsGrid, roleLabel, statusLabel } from './stats-view.js';
 
-/** Personal page: own profile and statistics, deliberately without a calendar. */
-export function renderSelfProfile(doc, { user, stats }) {
+/** Personal page: own profile, statistics and history, deliberately without a calendar. */
+export function renderSelfProfile(doc, { user, stats, activity = null }) {
   return el(
     doc,
     'div',
@@ -17,6 +18,8 @@ export function renderSelfProfile(doc, { user, stats }) {
         text: `${roleLabel(user.role)} · ${statusLabel(user.status)} · ${user.timezone ?? 'UTC'} · с ${formatDate(user.createdAt)}`,
       }),
     ),
+    el(doc, 'h4', { class: 'dashboard-title', text: 'Обзор' }),
     renderStatsGrid(doc, stats, { lastLoginAt: user.lastLoginAt }),
+    renderDashboard(doc, activity),
   );
 }

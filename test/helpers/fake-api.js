@@ -1,4 +1,4 @@
-import { addDays } from '../../public/lib/dates.js';
+import { addDays, startOfWeek } from '../../public/lib/dates.js';
 import { ApiError } from '../../public/lib/api.js';
 
 export const ISO = '2026-11-22T06:55:42.820Z';
@@ -47,6 +47,45 @@ export function makeDay(overrides = {}) {
     isClosed: false,
     ...overrides,
   };
+}
+
+export function makeActivity() {
+  const today = '2026-11-22';
+  const start = addDays(startOfWeek(today), -77);
+  const days = [];
+  for (let index = 0; index < 84; index += 1) {
+    const date = addDays(start, index);
+    const isFuture = date > today;
+    const total = !isFuture && index >= 70 ? 2 : 0;
+    const closed = total === 2 && index % 3 !== 0 ? 1 : 0;
+    const open = total - closed;
+    days.push({
+      date,
+      total,
+      closed,
+      skipped: 0,
+      open,
+      status: total === 0 ? 'empty' : open === 0 ? 'closed' : 'open',
+    });
+  }
+
+  const weeks = [];
+  for (let index = 0; index < 12; index += 1) {
+    const weekStart = addDays(start, index * 7);
+    const total = index % 4 === 0 ? 0 : 2;
+    const closed = index % 3 === 0 ? 1 : 2;
+    weeks.push({
+      week: `2026-W${String(36 + index).padStart(2, '0')}`,
+      start: weekStart,
+      end: addDays(weekStart, 6),
+      total,
+      closed: Math.min(closed, total),
+      open: Math.max(0, total - closed),
+      status: total === 0 ? 'empty' : closed >= total ? 'closed' : 'open',
+    });
+  }
+
+  return { today, from: start, to: addDays(start, 83), days, weeks };
 }
 
 function recompute(day) {
@@ -98,6 +137,7 @@ export function createFakeApi({
   adminDay = makeDay(),
   adminWeek = weekDays(),
   selfStats = DEFAULT_SELF_STATS,
+  selfActivity = makeActivity(),
   failures = {},
 } = {}) {
   const state = { day: { ...day, tasks: day.tasks.map((task) => ({ ...task })) }, week };
@@ -125,6 +165,7 @@ export function createFakeApi({
     adminDay: [],
     adminDays: 0,
     meStats: 0,
+    meDashboard: 0,
   };
 
   const api = {
@@ -134,6 +175,11 @@ export function createFakeApi({
         calls.meStats += 1;
         if (failures.meStats) throw failures.meStats;
         return { user, stats: { ...selfStats } };
+      },
+      async dashboard() {
+        calls.meDashboard += 1;
+        if (failures.meDashboard) throw failures.meDashboard;
+        return { user, stats: { ...selfStats }, activity: selfActivity };
       },
     },
     auth: {
@@ -180,10 +226,24 @@ export function createFakeApi({
           canPlan: date >= state.day.today,
         };
       },
-      async getRange() {
+      async getRange(from, to) {
         calls.range += 1;
         if (failures.range) throw failures.range;
-        return state.week.map((item) => ({ ...item }));
+        const byDate = new Map(state.week.map((item) => [item.date, item]));
+        const days = [];
+        for (let date = from; date <= to; date = addDays(date, 1)) {
+          days.push(
+            byDate.get(date) ?? {
+              date,
+              total: 0,
+              closed: 0,
+              skipped: 0,
+              open: 0,
+              status: 'empty',
+            },
+          );
+        }
+        return days.map((item) => ({ ...item }));
       },
       async setProgress(id, delta) {
         calls.progress.push([id, delta]);

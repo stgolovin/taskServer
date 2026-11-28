@@ -26,6 +26,18 @@ describe('api client: me', () => {
     assert.equal(data.user.id, 'u1');
     assert.equal(data.stats.totalTasks, 2);
   });
+
+  it('reads the dashboard with activity', async () => {
+    const fetchImpl = fakeFetch(() =>
+      json({ data: { user: { id: 'u1' }, stats: { totalTasks: 2 }, activity: { days: [], weeks: [] } } }),
+    );
+    const api = createApi({ fetchImpl });
+
+    const data = await api.me.dashboard();
+    assert.equal(fetchImpl.calls[0].url, '/api/me/dashboard');
+    assert.equal(data.user.id, 'u1');
+    assert.deepEqual(data.activity.days, []);
+  });
 });
 
 describe('api client: auth', () => {
