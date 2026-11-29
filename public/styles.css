@@ -1736,3 +1736,36 @@ input[type='date']:focus {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------- move form ---------- */
+.move-form {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding-top: 0.35rem;
+}
+
+.move-form label {
+  color: var(--muted);
+  font-size: var(--label-font);
+}
+
+.move-form input[type='date'] {
+  max-width: 11rem;
+  min-width: 9rem;
+  font-size: 0.9rem;
+}
+
+.move-form .form-error {
+  flex-basis: 100%;
+  margin: 0.2rem 0 0;
+}
+
+@media (max-width: 34rem) {
+  .move-form input[type='date'] {
+    min-height: var(--tap);
+    font-size: var(--control-font);
+  }
+}

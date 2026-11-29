@@ -79,6 +79,11 @@ export function createInstancesRouter({ dayService, users }) {
     const user = await resolveUser(req, users);
     const body = req.body ?? {};
 
+    if (typeof body.date === 'string') {
+      res.json({ data: await dayService.moveInstance(user, req.params.id, body.date) });
+      return;
+    }
+
     if (body.status === 'skipped') {
       res.json({ data: await dayService.skip(user, req.params.id) });
       return;
@@ -95,7 +100,7 @@ export function createInstancesRouter({ dayService, users }) {
     }
 
     throw badRequest('validation_error', 'Некорректные данные', [
-      { field: '_', message: 'Ожидается { delta }, { status: "skipped" } или { status: "open" }' },
+      { field: '_', message: 'Ожидается { date }, { delta }, { status: "skipped" } или { status: "open" }' },
     ]);
   });
 

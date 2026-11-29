@@ -44,6 +44,21 @@ export function createDayInstancesRepo(collection) {
       return _id ? collection.findOne({ _id }) : null;
     },
 
+    findBySeriesDate(userId, seriesId, date) {
+      return collection.findOne({ userId, seriesId, date });
+    },
+
+    async insert(doc) {
+      const { insertedId } = await collection.insertOne(doc);
+      return { ...doc, _id: insertedId };
+    },
+
+    async deleteById(id) {
+      const _id = asObjectId(id);
+      if (!_id) return null;
+      return collection.deleteOne({ _id });
+    },
+
     /**
      * Atomic progress change: a single pipeline update, so two parallel +1
      * can never lose an increment. Returns null when the guard filter misses.

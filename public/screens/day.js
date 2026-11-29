@@ -83,6 +83,16 @@ export function createDayScreen({ doc, client, store, dispatch, handleUnauthoriz
     }
   }
 
+  async function moveTask(id, date) {
+    dispatch({ type: 'day/clearError' });
+    try {
+      await client.days.move(id, date);
+      await reload();
+    } catch (error) {
+      reportError(error);
+    }
+  }
+
   async function addTask(date, body) {
     const title = (body.title ?? '').trim();
     if (!title) return;
@@ -105,6 +115,7 @@ export function createDayScreen({ doc, client, store, dispatch, handleUnauthoriz
     onStopSeriesFrom: (seriesId, date) => void mutate(() => client.days.stopSeries(seriesId, date)),
     onWeekToggle: (id, status) => void mutate(() => client.days.setWeekStatus(id, status)),
     onAdd: (date, body) => void addTask(date, body),
+    onMove: (id, date) => void moveTask(id, date),
     onMonthToggle: () => toggleMonth(),
     onMonthStep: (step) => stepMonth(step),
     onMonthClose: () => closeMonth(),

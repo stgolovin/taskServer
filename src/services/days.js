@@ -6,6 +6,7 @@ import {
   eachDate,
   isEditableDate,
   isFutureDay,
+  isValidDate,
   todayIn,
   weekKey,
   weekStart,
@@ -281,6 +282,81 @@ export function createDayService({
     return toTaskView(updated);
   }
 
+  async function moveInstance(user, instanceId, date) {
+    if (!isValidDate(date)) {
+      throw badRequest('invalid_date', 'Дата в формате YYYY-MM-DD');
+    }
+
+    const instance = await loadOwnedInstance(days, instanceId, user._id);
+    const today = todayFor(user);
+    const now = clock();
+
+    if (instance.status !== 'open') {
+      throw new HttpError(409, 'not_open', 'Перенести можно только открытое задание');
+    }
+    if (instance.date < today) {
+      throw forbidden('Перенести можно только сегодняшнее или будущее задание', 'past_day_readonly');
+    }
+    if (date < today) {
+      throw forbidden('Перенести можно только на сегодня или будущее', 'past_day_readonly');
+    }
+    if (date === instance.date) {
+      throw badRequest('validation_error', 'Некорректные данные', [
+        { field: 'date', message: 'Новая дата должна отличаться от текущей' },
+      ]);
+    }
+
+    const seriesDoc = await series.findById(instance.seriesId);
+    const existing = await days.findBySeriesDate(user._id, instance.seriesId, date);
+    let moved;
+
+    if (seriesDoc?.recurrence?.type === 'once') {
+      if (existing) {
+        throw new HttpError(409, 'target_occupied', 'На этот день уже есть это задание');
+      }
+      moved = await days.updateById(instance._id, { date, updatedAt: now });
+      if (!moved) throw notFound('Задание не найдено');
+      await series.update(seriesDoc._id, { 'recurrence.startDate': date, updatedAt: now });
+    } else {
+      if (existing && existing.status !== 'deleted') {
+        throw new HttpError(409, 'target_occupied', 'На этот день уже есть это задание');
+      }
+
+      const copy = {
+        userId: instance.userId,
+        seriesId: instance.seriesId,
+        date,
+        title: instance.title,
+        targetCount: instance.targetCount,
+        progress: instance.progress,
+        status: 'open',
+        closedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      if (existing) {
+        moved = await days.updateById(existing._id, { ...copy, deletedAt: null });
+      } else {
+        moved = await days.insert(copy);
+      }
+      if (!moved) throw notFound('Задание не найдено');
+
+      const removed = await days.markDeleted(instance._id, user._id, now);
+      if (!removed) {
+        if (existing) {
+          await days.updateById(existing._id, { status: 'deleted', deletedAt: now, updatedAt: now });
+        } else {
+          await days.deleteById(moved._id);
+        }
+        throw notFound('Задание не найдено');
+      }
+    }
+
+    await record(moved, 'moved', { from: instance.date, to: date });
+    return toTaskView(moved, seriesDoc?.recurrence?.type ?? null);
+  }
+
   async function deleteInstance(user, instanceId) {
     const instance = await loadOwnedInstance(days, instanceId, user._id);
 
@@ -367,6 +443,7 @@ export function createDayService({
     changeProgress,
     skip,
     unskip,
+    moveInstance,
     deleteInstance,
     setWeekStatus,
     todayFor,

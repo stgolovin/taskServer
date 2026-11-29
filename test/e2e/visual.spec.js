@@ -21,6 +21,12 @@ test('capture mobile and desktop screens', async ({ page }, testInfo) => {
   await page.locator('#month-toggle').click();
   await page.screenshot({ path: `${DIR}/month-${suffix}.png`, fullPage: true });
 
+  if (project === 'mobile-390') {
+    await openDay(page);
+    await page.locator('[data-action="move-request"]').first().click();
+    await page.screenshot({ path: `${DIR}/move-${suffix}.png`, fullPage: true });
+  }
+
   await openAddForm(page);
   await page.screenshot({ path: `${DIR}/add-${suffix}.png`, fullPage: true });
 

@@ -158,6 +158,7 @@ export function createFakeApi({
     stopSeries: [],
     stopSeriesFrom: [],
     deleteInstance: [],
+    move: [],
     adminList: 0,
     adminUser: [],
     adminCreate: [],
@@ -305,6 +306,13 @@ export function createFakeApi({
         }
         recompute(state.day);
         return null;
+      },
+      async move(id, date) {
+        calls.move.push([id, date]);
+        if (failures.move) throw failures.move;
+        state.day.tasks = state.day.tasks.filter((task) => task.id !== id);
+        recompute(state.day);
+        return { id, date };
       },
       async deleteInstance(id) {
         calls.deleteInstance.push(id);

@@ -114,6 +114,9 @@ export function createApi({ basePath = '/api', fetchImpl = globalThis.fetch } = 
         const query = from ? `?from=${encodeURIComponent(from)}` : '';
         return request(`/series/${id}${query}`, { method: 'DELETE' });
       },
+      async move(id, date) {
+        return (await request(`/instances/${id}`, { method: 'PATCH', body: { date } }))?.data ?? null;
+      },
       async deleteInstance(id) {
         return request(`/instances/${id}`, { method: 'DELETE' });
       },

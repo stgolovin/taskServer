@@ -156,6 +156,81 @@ describe('days API', { skip: skipReason }, () => {
     assert.equal(afterSkip.body.data.isClosed, true);
   });
 
+  it('moves a one-off task to another day', async () => {
+    const alice = await createUser('alice');
+    const agent = await login('alice');
+    await agent
+      .post('/api/days/2026-11-22/tasks')
+      .send({ title: 'перенос', recurrence: { type: 'once' } })
+      .expect(201);
+
+    const source = await agent.get('/api/days/2026-11-22').expect(200);
+    const moved = await agent
+      .patch(`/api/instances/${source.body.data.tasks[0].id}`)
+      .send({ date: '2026-11-24' })
+      .expect(200);
+
+    assert.equal(moved.body.data.date, '2026-11-24');
+    const oldDay = await agent.get('/api/days/2026-11-22').expect(200);
+    assert.deepEqual(oldDay.body.data.tasks, []);
+    const newDay = await agent.get('/api/days/2026-11-24').expect(200);
+    assert.equal(newDay.body.data.tasks.length, 1);
+    assert.equal(newDay.body.data.tasks[0].title, 'перенос');
+
+    const series = await seriesRepo.findById(moved.body.data.seriesId);
+    assert.equal(series.recurrence.startDate, '2026-11-24');
+    const recorded = await events.collection.find({ userId: alice._id }).toArray();
+    assert.ok(recorded.some((event) => event.type === 'moved'));
+  });
+
+  it('moves one recurring occurrence and leaves a tombstone on the source day', async () => {
+    const alice = await createUser('alice');
+    await insertSeries(alice, { recurrence: { type: 'weekly', weekday: 6, startDate: '2026-11-22' } });
+    const agent = await login('alice');
+
+    const source = await agent.get('/api/days/2026-11-22').expect(200);
+    const moved = await agent
+      .patch(`/api/instances/${source.body.data.tasks[0].id}`)
+      .send({ date: '2026-11-24' })
+      .expect(200);
+
+    assert.equal(moved.body.data.recurrenceType, 'weekly');
+    const oldDay = await agent.get('/api/days/2026-11-22').expect(200);
+    assert.deepEqual(oldDay.body.data.tasks, []);
+    const newDay = await agent.get('/api/days/2026-11-24').expect(200);
+    assert.equal(newDay.body.data.tasks.length, 1);
+    assert.equal(await dayInstances.collection.countDocuments({ userId: alice._id, date: '2026-11-22' }), 1);
+    assert.equal(await dayInstances.collection.countDocuments({ userId: alice._id, date: '2026-11-24' }), 1);
+  });
+
+  it('rejects an occupied target, past dates and non-open tasks', async () => {
+    const alice = await createUser('alice');
+    await insertSeries(alice, { recurrence: { type: 'daily', startDate: '2026-11-20' } });
+    const agent = await login('alice');
+
+    const source = await agent.get('/api/days/2026-11-20').expect(200);
+    const sourceId = source.body.data.tasks[0].id;
+    await agent.get('/api/days/2026-11-21').expect(200);
+    await agent.get('/api/days/2026-11-22').expect(200);
+    await agent.get('/api/days/2026-11-23').expect(200);
+
+    const pastSource = await agent.patch(`/api/instances/${sourceId}`).send({ date: '2026-11-22' }).expect(403);
+    assert.equal(pastSource.body.error.code, 'past_day_readonly');
+
+    const today = await agent.get('/api/days/2026-11-22').expect(200);
+    const todayId = today.body.data.tasks[0].id;
+    const pastTarget = await agent.patch(`/api/instances/${todayId}`).send({ date: '2026-11-21' }).expect(403);
+    assert.equal(pastTarget.body.error.code, 'past_day_readonly');
+    const occupied = await agent.patch(`/api/instances/${todayId}`).send({ date: '2026-11-23' }).expect(409);
+    assert.equal(occupied.body.error.code, 'target_occupied');
+    const same = await agent.patch(`/api/instances/${todayId}`).send({ date: '2026-11-22' }).expect(400);
+    assert.equal(same.body.error.code, 'validation_error');
+
+    await agent.patch(`/api/instances/${todayId}`).send({ delta: 1 }).expect(200);
+    const closed = await agent.patch(`/api/instances/${todayId}`).send({ date: '2026-11-24' }).expect(409);
+    assert.equal(closed.body.error.code, 'not_open');
+  });
+
   it('keeps past and future days read-only', async () => {
     const alice = await createUser('alice');
     await insertSeries(alice, { recurrence: { type: 'daily', startDate: '2026-11-20' } });

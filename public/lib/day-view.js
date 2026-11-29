@@ -37,6 +37,8 @@ export function createDayView(doc, handlers = {}) {
   let toggle = null;
   let formOpen = false;
   let deleteTaskId = null;
+  let movingTaskId = null;
+  let moveError = null;
   let lastDate = null;
   let lastClosed = null;
   let sealTimer = null;
@@ -263,6 +265,8 @@ export function createDayView(doc, handlers = {}) {
     if (state.date !== lastDate) {
       lastDate = state.date;
       deleteTaskId = null;
+      movingTaskId = null;
+      moveError = null;
       lastClosed = state.loading ? null : closedNow;
       if (seal) {
         seal.hidden = true;
@@ -325,7 +329,11 @@ export function createDayView(doc, handlers = {}) {
           future,
           deletable,
           deletingTaskId: deleteTaskId,
+          movingTaskId,
+          moveError,
           today,
+          todayDate: state.today,
+          movable: task.status === 'open' && (today || future),
         }),
       ),
     );
@@ -344,8 +352,24 @@ export function createDayView(doc, handlers = {}) {
 
     const taskId = item.dataset.taskId;
 
+    if (button.dataset.action === 'move-request') {
+      movingTaskId = taskId;
+      moveError = null;
+      deleteTaskId = null;
+      render(lastState);
+      return;
+    }
+
+    if (button.dataset.action === 'cancel-move') {
+      movingTaskId = null;
+      moveError = null;
+      render(lastState);
+      return;
+    }
+
     if (button.dataset.action === 'delete-request') {
       deleteTaskId = taskId;
+      movingTaskId = null;
       render(lastState);
       return;
     }
@@ -403,6 +427,22 @@ export function createDayView(doc, handlers = {}) {
     if (event.key !== 'Escape' || !lastState?.month?.open) return;
     event.preventDefault();
     handlers.onMonthClose?.();
+  });
+
+  list.addEventListener('submit', (event) => {
+    const form = event.target.closest?.('form[data-move-form]');
+    if (!form) return;
+    event.preventDefault();
+    const date = form.querySelector('input[type=date]')?.value;
+    if (!date) {
+      moveError = 'Выберите дату';
+      render(lastState);
+      return;
+    }
+    const taskId = form.dataset.moveTaskId;
+    movingTaskId = null;
+    moveError = null;
+    handlers.onMove?.(taskId, date);
   });
 
   weeklyList.addEventListener('click', (event) => {

@@ -125,6 +125,54 @@ describe('day screen', () => {
     assert.ok(doc.querySelector('.task.is-skipped'));
   });
 
+  it('moves an open task through the inline date control', async () => {
+    const api = createFakeApi();
+    const { doc } = await mount({ api });
+
+    const move = doc.querySelector('[data-action=move-request]');
+    assert.equal(move.textContent, '↗');
+    assert.equal(move.title, 'перенести задание');
+    assert.equal(move.getAttribute('aria-label'), 'перенести задание');
+
+    move.click();
+    const form = doc.querySelector('[data-move-form]');
+    assert.ok(form);
+    assert.equal(form.querySelector('input[type=date]').min, '2026-11-22');
+
+    form.querySelector('input[type=date]').value = '2026-11-25';
+    fire(form, 'submit');
+    await settle();
+
+    assert.deepEqual(api.calls.move, [['i1', '2026-11-25']]);
+    assert.equal(doc.querySelector('#day-list .task'), null);
+  });
+
+  it('cancels the move form without calling the API', async () => {
+    const api = createFakeApi();
+    const { doc } = await mount({ api });
+
+    doc.querySelector('[data-action=move-request]').click();
+    doc.querySelector('[data-action=cancel-move]').click();
+
+    assert.equal(doc.querySelector('[data-move-form]'), null);
+    assert.deepEqual(api.calls.move, []);
+  });
+
+  it('shows a move API error', async () => {
+    const api = createFakeApi({
+      failures: { move: new ApiError('target_occupied', 'На этот день уже есть задание', { status: 409 }) },
+    });
+    const { doc } = await mount({ api });
+
+    doc.querySelector('[data-action=move-request]').click();
+    const form = doc.querySelector('[data-move-form]');
+    form.querySelector('input[type=date]').value = '2026-11-25';
+    fire(form, 'submit');
+    await settle();
+
+    assert.match(doc.getElementById('day-status').textContent, /уже есть задание/);
+  });
+
   it('explains the circle action with a tooltip', async () => {
     const api = createFakeApi({
       day: makeDay({
@@ -338,6 +386,7 @@ describe('day screen', () => {
     assert.equal(doc.getElementById('past-note').hidden, false);
     assert.equal(doc.getElementById('add-task-wrap').hidden, true);
 
+    assert.equal(doc.querySelector('[data-action=move-request]'), null);
     const unskip = doc.querySelector('[data-action=unskip]');
     assert.ok(unskip, 'skipped task can be restored yesterday');
     unskip.click();
@@ -354,6 +403,7 @@ describe('day screen', () => {
     assert.equal(doc.getElementById('add-task-wrap').hidden, false);
     assert.ok(doc.querySelector('#day-list [data-action=delete-request]'));
     assert.equal(doc.querySelector('#day-list [data-action=progress]'), null);
+    assert.ok(doc.querySelector('#day-list [data-action=move-request]'));
     assert.ok(doc.getElementById('add-title'));
   });
 

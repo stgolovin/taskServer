@@ -167,10 +167,52 @@ function deleteButton(doc) {
   });
 }
 
+function moveButton(doc) {
+  return el(doc, 'button', {
+    type: 'button',
+    class: 'action icon',
+    'data-action': 'move-request',
+    title: 'перенести задание',
+    'aria-label': 'перенести задание',
+    text: '↗',
+  });
+}
+
+function moveForm(doc, task, { today, error = null }) {
+  const input = el(doc, 'input', {
+    id: `move-date-${task.id}`,
+    type: 'date',
+    min: today,
+    required: true,
+    'aria-label': 'Новая дата',
+  });
+  const form = el(
+    doc,
+    'form',
+    { class: 'move-form', dataset: { moveTaskId: task.id }, 'data-move-form': task.id, autocomplete: 'off' },
+    el(doc, 'label', { for: `move-date-${task.id}`, text: 'Перенести на' }),
+    input,
+    el(doc, 'button', { type: 'submit', class: 'action', text: 'Перенести' }),
+    el(doc, 'button', { type: 'button', class: 'action', 'data-action': 'cancel-move', text: 'Отмена' }),
+  );
+  if (error) form.append(el(doc, 'p', { class: 'form-error', role: 'alert', text: error }));
+  return form;
+}
+
 export function renderTaskRow(
   doc,
   task,
-  { editable = false, future = false, deletable = false, deletingTaskId = null, today = false } = {},
+  {
+    editable = false,
+    future = false,
+    deletable = false,
+    deletingTaskId = null,
+    movingTaskId = null,
+    moveError = null,
+    today = false,
+    todayDate = null,
+    movable = false,
+  } = {},
 ) {
   const item = el(doc, 'li', {
     class: ['task', task.status === 'closed' ? 'is-done' : '', task.status === 'skipped' ? 'is-skipped' : '']
@@ -181,6 +223,11 @@ export function renderTaskRow(
 
   item.append(controlFor(doc, task, editable));
   item.append(el(doc, 'span', { class: 'title', text: task.title }));
+
+  if (movingTaskId === task.id) {
+    item.append(moveForm(doc, task, { today: todayDate, error: moveError }));
+    return item;
+  }
 
   const deleting = deletingTaskId === task.id;
 
@@ -219,12 +266,10 @@ export function renderTaskRow(
   if (deleting) {
     actions = deleteControls(doc, task, { deletingTaskId, today });
   } else if (future) {
-    actions = deletable ? el(doc, 'div', { class: 'actions' }, deleteButton(doc)) : null;
+    const controls = [movable ? moveButton(doc) : null, deletable ? deleteButton(doc) : null].filter(Boolean);
+    actions = controls.length > 0 ? el(doc, 'div', { class: 'actions' }, ...controls) : null;
   } else {
-    actions = el(
-      doc,
-      'div',
-      { class: 'actions' },
+    const controls = [
       task.status === 'open'
         ? el(doc, 'button', {
             type: 'button',
@@ -235,8 +280,10 @@ export function renderTaskRow(
             text: '→',
           })
         : null,
+      movable ? moveButton(doc) : null,
       deletable ? deleteButton(doc) : null,
-    );
+    ].filter(Boolean);
+    actions = el(doc, 'div', { class: 'actions' }, ...controls);
   }
 
   if (actions) item.append(actions);
