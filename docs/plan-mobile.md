@@ -472,7 +472,7 @@ await page.route('**/api/**', async (route) => {
 
 1. Все критерии §2 выполнены на 320/390/430 и подтверждены e2e.
 2. `npm run test:mobile` зелёный в `mobile-320`, `mobile-390`, `desktop-1280`.
-3. `npm test` (328 тестов) и `npm run test:coverage` зелёные; пороги не снижены.
+3. `npm test` (334 тестов) и `npm run test:coverage` зелёные; пороги не снижены.
 4. `npm run lint` и `npm run format:check` зелёные.
 5. Десктопное поведение не изменилось: таблица, hover-действия, компактная форма.
 6. WebKit (iPhone 13) и Chromium 320/390/430 зелёные; ручной прогон на реальных iPhone/Android — внешний шаг, в этой среде не выполнялся.
@@ -506,7 +506,7 @@ await page.route('**/api/**', async (route) => {
 | Phase 5. Полировка и регрессия | 1.5 ч |
 | **Итого** | **12 ч + 20% буфер = 14–15 ч** |
 
-Факт: harness + формы + тап-таргеты + неделя + админка + M7 + регрессия; 328 node-тестов и e2e-матрица 320/390/1280 зелёные. Ручной прогон на реальном iPhone/Android остаётся внешним шагом.
+Факт: harness + формы + тап-таргеты + неделя + админка + M7 + регрессия; 334 node-тестов и e2e-матрица 320/390/1280 зелёные. Ручной прогон на реальном iPhone/Android остаётся внешним шагом.
 
 ---
 
@@ -533,7 +533,7 @@ await page.route('**/api/**', async (route) => {
 | Phase 3 | Полоса недели: toolbar + full-bleed 7 дней, `minmax(44px, 1fr)`, 44 px на 320/390/430; desktop single-row |
 | Phase 4 | Админка: карточки <52rem, таблица ≥52rem; M7 (дубли `id`) исправлен, чтение через `form.elements`; подписи на мобильном |
 | Phase 5 | `:active`, dark mode visual check, удалён brittle `styles.test.js`, README/AGENTS/plan-next обновлены |
-| Проверки | `npm test` — 328; coverage 99.16 / 88.34 / 97.42; `npm run test:mobile` — 92 passed / 40 skipped (матрица проектов); lint/format зелёные; Docker-образ пересобран, `/health` — ok |
+| Проверки | `npm test` — 334; coverage 98.83 / 87.98 / 97.08; `npm run test:mobile` — 94 passed / 41 skipped (матрица проектов); lint/format зелёные; Docker-образ пересобран, `/health` — ok |
 
 Осознанные ограничения: нет CI (C1), нет PWA/manifest, реальные iOS/Android проверяются вручную.
 
@@ -554,7 +554,7 @@ await page.route('**/api/**', async (route) => {
 
 - Mobile e2e включён в GitHub Actions обязательным job `mobile` (Chromium + WebKit, без Mongo).
 - Первый CI-прогон поймал ширину tap-target 41.95 px у `.user-card-name`; исправлено `min-width: var(--tap)` (коммит `8256ba3`).
-- Локально: **92 passed / 40 skipped**; в CI job зелёный после фикса.
+- Локально: **94 passed / 41 skipped**; в CI job зелёный после фикса.
 - Реальные iPhone/Android остаются ручной проверкой.
 
 ---
@@ -568,4 +568,4 @@ await page.route('**/api/**', async (route) => {
 - 320 px: 7×44 px ячейки, full-bleed, без горизонтального overflow.
 - API и схема данных не меняются; решение и тесты — в [plan-dashboard.md](plan-dashboard.md), §12.
 
-Итог: node-набор — 328 тестов, покрытие 99.16 / 88.34 / 97.42; mobile e2e — 92 passed / 40 skipped.
+Итог: node-набор — 334 тестов, покрытие 98.83 / 87.98 / 97.08; mobile e2e — 94 passed / 41 skipped.

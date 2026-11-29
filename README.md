@@ -76,6 +76,7 @@ Behaviour:
 - **Weekly goals** — «раз в неделю» lives in its own block and does not affect the day's closure.
 - **Day completed** — when every task is actually done, a hanko-style «день закрыт» seal stamps briefly over the page; skipped tasks do not trigger it.
 - **Deleting tasks** — `×` on today or a future day asks whether to delete only that occurrence or the whole series from that date. Works for open, closed and skipped tasks; past days stay read-only.
+- **Moving tasks** — open tasks on today/future days have a `↗` action. It opens an inline date field; only another today/future date is allowed. Moves one occurrence, not the series; the old day keeps a tombstone for recurring tasks.
 - **Editing** — today and yesterday are editable until the end of today (user's time zone); older days are read-only. Yesterday also allows skip/unskip. Future days can be planned but not marked before they arrive. Deleting is available for today and future days only.
 - **Profile** — `/users/:id` shows your role, time zone, registration date, statistics (day, streaks, weekly goals), a 12-week activity heatmap, a 30-day closed-task chart and weekly-goal history. Only your own id is accessible; other ids redirect to your profile.
 - **Settings** — `/profile` changes password and time zone. Changing the zone affects future day boundaries only; past days keep their calendar dates.
@@ -122,7 +123,7 @@ Every user has a personal dashboard at `/users/:id` (own id only); admin pages r
 | `GET` | `/api/days/:date` | session / service | materialises the day; returns tasks, weekly goals, summary |
 | `GET` | `/api/days?from&to` | session / service | up to 62 days of summaries for the strip |
 | `POST` | `/api/days/:date/tasks` | session / service | create a series starting on that date |
-| `PATCH` | `/api/instances/:id` | session / service | `{ delta }`, `{ status: "skipped" \| "open" }` |
+| `PATCH` | `/api/instances/:id` | session / service | `{ delta }`, `{ status: "skipped" \| "open" }`, or `{ date: "YYYY-MM-DD" }` to move one open occurrence |
 | `DELETE` | `/api/instances/:id` | session / service | delete one today/future occurrence (soft-delete, not re-materialised) |
 | `GET` | `/api/weeks/:week` | session / service | weekly goals (`YYYY-Www`) |
 | `PATCH` | `/api/week-instances/:id` | session / service | `{ status: "closed" \| "open" }` |
@@ -207,7 +208,7 @@ Statistics per user:
 
 `{ error: { code, message, details?, requestId } }`.
 
-Codes: `unauthorized` (401), `invalid_password` (401), `forbidden` / `registration_closed` / `account_disabled` / `forbidden_origin` / `past_day_readonly` / `future_day_readonly` / `past_week_readonly` / `future_week_readonly` (403), `invalid_date` / `invalid_week` / `invalid_range` / `invalid_id` / `invalid_body` / `validation_error` / `invalid_query` / `invalid_json` / `cannot_disable_self` (400), `not_found` (404), `cannot_disable_admin` (400), `already_closed` / `already_stopped` / `username_taken` (409), `payload_too_large` (413), `rate_limited` (429).
+Codes: `unauthorized` (401), `invalid_password` (401), `forbidden` / `registration_closed` / `account_disabled` / `forbidden_origin` / `past_day_readonly` / `future_day_readonly` / `past_week_readonly` / `future_week_readonly` (403), `invalid_date` / `invalid_week` / `invalid_range` / `invalid_id` / `invalid_body` / `validation_error` / `invalid_query` / `invalid_json` / `cannot_disable_self` (400), `not_found` (404), `cannot_disable_admin` (400), `already_closed` / `already_stopped` / `username_taken` / `not_open` / `target_occupied` (409), `payload_too_large` (413), `rate_limited` (429).
 
 ### Service key examples
 
@@ -256,12 +257,12 @@ npm run format:check    # Prettier
 
 First mobile run: `npx playwright install --with-deps chromium webkit`. Manual visual review: `VISUAL=1 npx playwright test test/e2e/visual.spec.js`.
 
-**328 node-тестов** и отдельная мобильная e2e-матрица:
+**334 node-тестов** и отдельная мобильная e2e-матрица:
 
 - `test/auth.test.js` — registration, login, rate limit (login and password change), sessions, passwords, time zone (25).
 - `test/me.test.js` — self profile and statistics, session-only access, no foreign data.
 - `test/admin.test.js` — access matrix, batched day/weekly statistics, read-only days/weeks, admin invariants, user management (15).
-- `test/days.test.js` — materialisation, recurrence dates, counters (including parallel +1), yesterday editing, skip/unskip, series edits/stops, weekly goals, CSRF, service-key mutations, isolation, time zone, DST and `:30/:45` boundaries (37).
+- `test/days.test.js` — materialisation, recurrence dates, counters (including parallel +1), yesterday editing, skip/unskip, series edits/stops, weekly goals, CSRF, service-key mutations, isolation, time zone, DST and `:30/:45` boundaries (40).
 - `test/unit/{time,recurrence}.test.js` — calendar math, ISO weeks, time zones, all recurrence rules and validation (35).
 - `test/unit/dst.test.js` — DST transitions and half/quarter-hour zones.
 - `test/unit/config.test.js` — env validation and defaults.
@@ -271,7 +272,7 @@ First mobile run: `npx playwright install --with-deps chromium webkit`. Manual v
 - `test/unit/{passwords,tokens,credentials,sessions,policy,stats,cookies,rateLimit,api,state,router}.test.js` — pure logic, reducers, client, router.
 - `test/integration/ui.test.js` — real `index.html` in jsdom: login/registration with TZ, week strip, counters, collapsible create form, yesterday editing, read-only days, weekly goals, profile/password, admin calendar, weekly metrics, deletion scope, self profile and settings (60).
 - `test/static.test.js`, `test/db-wipe.test.js`, `test/errors.test.js`, `test/db-availability.test.js` — hosting, SPA fallbacks, wipe, 500/413 envelopes, Mongo preflight.
-- `test/e2e/*.spec.js` — Playwright: no horizontal scroll at 320/390/430, form fields 16 px, tap targets 44 px, two-row week strip, admin cards/table breakpoint, M7, desktop hover; API is stubbed with `page.route`, Mongo not needed (92 passed / 40 skipped by project matrix; includes inline add-form error).
+- `test/e2e/*.spec.js` — Playwright: no horizontal scroll at 320/390/430, form fields 16 px, tap targets 44 px, two-row week strip, admin cards/table breakpoint, M7, desktop hover; API is stubbed with `page.route`, Mongo not needed (94 passed / 41 skipped by project matrix; includes inline add-form error).
 
 ## Project layout
 
@@ -336,13 +337,12 @@ Back up first if the data matters: `docker compose exec mongo mongodump --db tas
 
 ## Планы для улучшения
 
-**Выполнено:** [plan-calendar](docs/plan-calendar.md) — дни/recurrence/TZ; [plan-users](docs/plan-users.md) — аккаунты и изоляция; [plan-edits](docs/plan-edits.md) — вчерашний день, недельная статистика, формы; [plan-next](docs/plan-next.md) — админ-календарь, тесты, покрытие, билдеры; [plan-self-profile](docs/plan-self-profile.md) — личный профиль `/users/:id`; [plan-code-health](docs/plan-code-health.md) — этапы 0–6; [plan-mobile](docs/plan-mobile.md) — мобильная адаптация и Playwright-геометрия; [plan-dashboard](docs/plan-dashboard.md) — месячная сетка и дашборд статистики.
+**Выполнено:** [plan-calendar](docs/plan-calendar.md) — дни/recurrence/TZ; [plan-users](docs/plan-users.md) — аккаунты и изоляция; [plan-edits](docs/plan-edits.md) — вчерашний день, недельная статистика, формы; [plan-next](docs/plan-next.md) — админ-календарь, тесты, покрытие, билдеры; [plan-self-profile](docs/plan-self-profile.md) — личный профиль `/users/:id`; [plan-code-health](docs/plan-code-health.md) — этапы 0–6; [plan-mobile](docs/plan-mobile.md) — мобильная адаптация и Playwright-геометрия; [plan-dashboard](docs/plan-dashboard.md) — месячная сетка и дашборд статистики; [plan-move-task](docs/plan-move-task.md) — перенос задания на другой день.
 
-**Открыто:** [plan-release](docs/plan-release.md) — production-подготовка и деплой; продуктовые пункты 1–2 ниже; ручной прогон на реальных iPhone/Android.
+**Открыто:** [plan-release](docs/plan-release.md) — production-подготовка и деплой; продуктовый пункт ниже; ручной прогон на реальных iPhone/Android.
 
 Правила для агентов и разработчиков: [AGENTS.md](AGENTS.md).
 
-1. Перенос задания на другой день (правка сегодня/вчера уже есть).
-2. **Напоминания и уведомления** — PWA + Web Push для iOS: установка на экран «Домой» и push-напоминания; зафиксировано как backlog в [docs/plan-pwa-push.md](docs/plan-pwa-push.md).
+1. **Напоминания и уведомления** — PWA + Web Push для iOS: установка на экран «Домой» и push-напоминания; зафиксировано как backlog в [docs/plan-pwa-push.md](docs/plan-pwa-push.md).
 
 **Playwright:** в B2–C4 был отклонён как общая E2E-инфраструктура; 2026-11-25 согласовано ограниченное исключение — мобильные layout-тесты в `test/e2e`, с 2026-11-26 они входят в CI обязательным job, см. [docs/plan-mobile.md](docs/plan-mobile.md).

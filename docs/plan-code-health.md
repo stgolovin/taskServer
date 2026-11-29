@@ -359,7 +359,7 @@
 | 5 | **выполнено** | `public/app.js` — composition root (~168 строк); навигация в `lib/nav.js`, экраны в `public/screens/{auth,day,profile,self,admin}.js`; обработчики регистрируются фабриками, без module-level listeners |
 | 6 | **выполнено** | тесты config/API/router/profile/auth, duplicate-key и non-duplicate bulk upsert; покрытие ветвей 88.4% |
 
-Проверки после этапов 0–6: **328 тестов**, покрытие **99.16 / 88.34 / 97.42**, `npm run lint` и `npm run format:check` зелёные. Реестр SPA-маршрутов и tombstone-коллекция остаются необязательными.
+Проверки после этапов 0–6: **334 тестов**, покрытие **98.83 / 87.98 / 97.08**, `npm run lint` и `npm run format:check` зелёные. Реестр SPA-маршрутов и tombstone-коллекция остаются необязательными.
 
 ### Уточнение по 4.2
 

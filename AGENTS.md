@@ -16,7 +16,8 @@
 7. [docs/plan-mobile.md](docs/plan-mobile.md) — мобильная адаптация, e2e-геометрия, M7.
 8. [docs/plan-pwa-push.md](docs/plan-pwa-push.md) — backlog: PWA и Web Push для iOS.
 9. [docs/plan-dashboard.md](docs/plan-dashboard.md) — месячная сетка и дашборд статистики.
-10. [docs/test-audit.md](docs/test-audit.md) — история аудита тестов.
+10. [docs/plan-move-task.md](docs/plan-move-task.md) — перенос одного вхождения задания.
+11. [docs/test-audit.md](docs/test-audit.md) — история аудита тестов.
 
 Планы — это **журнал принятых решений**, а не черновики. Не переписывай историю; добавляй статус/новый раздел.
 Если задача противоречит плану — спроси пользователя, а не выбирай молча.
