@@ -45,15 +45,17 @@
 
 > **2026-11-27:** добавлен каркас Docker-профилей: base без публичных портов, dev/prod override, `.env.production.example`, npm-скрипты. Caddy/TLS, бэкапы, мониторинг и сервер ещё не сделаны.
 
+> **2026-12-03:** добавлен Caddy с автоматическим TLS: `Caddyfile`, сервис `caddy` в prod-override, обязательный `SITE_ADDRESS` в `.env.production.example`. Сервер `tatooine` (Hetzner CPX12, Helsinki, Ubuntu 26.04): Docker 29.10 + compose, deploy-пользователь с sudo, вход по паролю в sshd отключён. Домена пока нет — проверка идёт на `<ip>.nip.io`.
+
 ### Конфигурация
 
-- [ ] Production compose/override:
-  - [ ] убрать проброс `27017` наружу;
-  - [ ] `restart: unless-stopped`, healthcheck;
-  - [ ] `env_file`/секреты, без `dev-key-change-me`;
-  - [ ] `COOKIE_SECURE=true`, HTTPS-only за reverse proxy.
-- [ ] Reverse proxy (рекомендую Caddy) + автоматический TLS.
-- [ ] `REGISTRATION_OPEN=false` после создания первого админа.
+- [x] Production compose/override:
+  - [x] убрать проброс `27017` наружу;
+  - [x] `restart: unless-stopped`, healthcheck;
+  - [x] `env_file`/секреты, без `dev-key-change-me`;
+  - [x] `COOKIE_SECURE=true`, HTTPS-only за reverse proxy.
+- [x] Reverse proxy (Caddy) + автоматический TLS.
+- [x] `REGISTRATION_OPEN=false` после создания первого админа.
 - [ ] Firewall: открыты только 80/443 и SSH; Mongo только внутри Docker-сети.
 - [ ] Скрипт бэкапа Mongo (`mongodump`) и проверка восстановления.
 - [ ] Ротация/сбор логов, внешний healthcheck-мониторинг.
@@ -61,10 +63,10 @@
 
 ### Сервер
 
-- [ ] VPS/сервер с Docker и Docker Compose.
+- [x] VPS/сервер с Docker и Docker Compose.
 - [ ] Домен и DNS-запись на IP.
-- [ ] SSH-ключи, отдельный deploy-пользователь, обновления безопасности.
-- [ ] Достаточно диска под Mongo-данные и бэкапы.
+- [x] SSH-ключи, отдельный deploy-пользователь, обновления безопасности.
+- [x] Достаточно диска под Mongo-данные и бэкапы.
 
 **Приёмка:** `docker compose -f docker-compose.prod.yml up -d` поднимает приложение, TLS работает, наружу не торчит Mongo, бэкап создаётся и восстанавливается.
 

@@ -1,5 +1,5 @@
-# Production skeleton. Until a domain/reverse proxy is added, the app is only
-# reachable inside the Docker network; no app or Mongo ports are published.
+# Production override: adds Caddy with automatic TLS in front of the app.
+# Only Caddy publishes ports; app and Mongo stay on the internal network.
 services:
   app:
     environment:
@@ -8,4 +8,23 @@ services:
       REGISTRATION_OPEN: ${REGISTRATION_OPEN:-false}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
 
-  # TODO(next stage): caddy/reverse proxy with TLS, backups, monitoring.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?SITE_ADDRESS must be set in .env.production}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  caddy-data:
+  caddy-config:

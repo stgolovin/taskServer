@@ -39,19 +39,19 @@ npm run dev:down     # stop the dev stack
 
 Do not run `dev:stack` and `npm run dev` at the same time — both use port 3000.
 
-### Prod (skeleton)
+### Prod (Caddy + TLS)
 
 ```bash
-cp .env.production.example .env.production   # edit API_KEY and values
+cp .env.production.example .env.production   # edit API_KEY and SITE_ADDRESS
 npm run prod:config                            # validate compose config
-npm run prod:up                                # internal app + mongo
+npm run prod:up                                # app + mongo + caddy on 80/443
 npm run prod:logs
 npm run prod:down
 ```
 
-The prod profile publishes no app or Mongo ports. It is a prepared skeleton: Caddy/TLS, backups and monitoring are the next stage. The app container is not reachable from outside until a reverse proxy is added.
+Only Caddy publishes ports (80/443); the app and Mongo stay on the internal Docker network. Caddy requests a Let's Encrypt certificate for `SITE_ADDRESS` on the first start, so that name must already resolve to the server. Without a domain, a temporary `<ip>.nip.io` name works and is replaced later by editing one line.
 
-`API_KEY` is required in `.env.production`; the dev default `dev-key-change-me` is ignored there. The image contains the UI too, so the same URL serves both.
+`API_KEY` and `SITE_ADDRESS` are required in `.env.production`; the dev default `dev-key-change-me` is ignored there. The image contains the UI too, so the same URL serves both. Backups and monitoring are the next stage.
 
 ## Web UI
 

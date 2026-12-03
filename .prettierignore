@@ -3,5 +3,6 @@ node_modules/
 coverage/
 docs/assets/
 package-lock.json
+Caddyfile
 .env
 .env.*

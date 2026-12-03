@@ -1,0 +1,23 @@
+# Production entrypoint. SITE_ADDRESS comes from .env.production and can be a
+# real domain or a temporary <ip>.nip.io name; the certificate is issued
+# automatically by Let's Encrypt on the first start.
+{
+	admin off
+}
+
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+
+	reverse_proxy app:3000
+
+	log {
+		output stdout
+		format console
+	}
+}
