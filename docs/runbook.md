@@ -7,15 +7,17 @@
 | Что | Где |
 | --- | --- |
 | Сервер | Hetzner CPX12, Helsinki, `204.168.241.89`, Ubuntu 26.04 |
-| SSH | `ssh tatooine` (алиас в `~/.ssh/config`), пользователь `deploy` |
+| SSH | `ssh tatooine` (алиас в `~/.ssh/config`); рабочие команды — от пользователя `deploy` (см. ниже) |
 | Код | `/home/deploy/taskserver` (git, ветка `main`) |
 | Секреты | `/home/deploy/taskserver/.env.production` (не в git, права 600) |
 | Домен | `habitude.ru` + `www`, DNS у reg.ru (`ns1/ns2.reg.ru`) |
 | TLS | Caddy, автопродление, состояние в volume `taskserver_caddy-data` |
 
+Состояние: прод развёрнут 2026-12-03 на коммите `0687f01` (совпадает с `main`); `app` и `mongo` — healthy, `caddy` — up; первый админ создан, регистрация закрыта.
+
 ## Базовые команды
 
-Все команды выполняются из `~/taskserver`. Полная форма compose длинная, поэтому удобно один раз определить алиас:
+Все команды выполняются от пользователя `deploy` из `~/taskserver`. Алиас `tatooine` сейчас подключается как `root`, поэтому используйте `ssh -l deploy tatooine` или после входа — `sudo -iu deploy`. Полная форма compose длинная, поэтому удобно один раз определить алиас:
 
 ```bash
 alias dc='docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml'
@@ -109,8 +111,8 @@ dc logs mongo --tail 50
 
 ## Безопасность
 
-- Вход по SSH только по ключу (`PasswordAuthentication no`).
-- Наружу открыты только 80/443, Mongo доступна только внутри Docker-сети.
+- Вход по SSH только по ключу (`PasswordAuthentication no`, для root — `prohibit-password`).
+- Наружу слушаются только 22, 80 и 443; Mongo и app не опубликованы (только Docker-сеть). `ufw` при этом выключен — ограничение держится на публикациях портов в Compose, включить firewall по [plan-release.md](plan-release.md).
 - Регистрация новых пользователей закрыта (`REGISTRATION_OPEN=false`).
 - Секреты лежат только в `.env.production` на сервере и в переменных CI.
 
@@ -118,3 +120,4 @@ dc logs mongo --tail 50
 
 - Бэкапа Mongo (`mongodump`) — единственная копия данных живёт на сервере.
 - Внешнего мониторинга: если сайт упадёт, узнаете об этом только при заходе.
+- Firewall: `ufw` выключен (открытость ограничена только Docker-публикациями).

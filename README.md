@@ -51,7 +51,7 @@ npm run prod:down
 
 Only Caddy publishes ports (80/443); the app and Mongo stay on the internal Docker network. Caddy requests a Let's Encrypt certificate for `SITE_ADDRESS` on the first start, so that name must already resolve to the server. Without a domain, a temporary `<ip>.nip.io` name works and is replaced later by editing one line.
 
-`API_KEY` and `SITE_ADDRESS` are required in `.env.production`; the dev default `dev-key-change-me` is ignored there. The image contains the UI too, so the same URL serves both. Backups and monitoring are the next stage. Ops commands: [docs/runbook.md](docs/runbook.md).
+`API_KEY` and `SITE_ADDRESS` are required in `.env.production`; the dev default `dev-key-change-me` is ignored there. The image contains the UI too, so the same URL serves both. Production runs at **https://habitude.ru** (`www` too) since 2026-12-03. Mongo backups and external monitoring are not configured yet. Ops commands: [docs/runbook.md](docs/runbook.md).
 
 ## Web UI
 
@@ -332,8 +332,9 @@ Back up first if the data matters: `docker compose exec mongo mongodump --db tas
 
 - [x] Репозиторий на GitHub (private): [stgolovin/taskServer](https://github.com/stgolovin/taskServer)
 - [x] CI на GitHub Actions (Mongo, lint, format, coverage, mobile e2e) — [workflow](.github/workflows/ci.yml), [Actions](https://github.com/stgolovin/taskServer/actions)
-- [ ] Подготовка проекта к production-деплою
-- [ ] Деплой на сервер
+- [x] Production-окружение: сервер, домен `habitude.ru` + `www`, Caddy/TLS и prod-compose
+- [x] Деплой на сервер: https://habitude.ru (2026-12-03, ручной по SSH — [runbook](docs/runbook.md))
+- [ ] Эксплуатация: бэкап Mongo, внешний мониторинг, firewall и branch protection — [plan-release](docs/plan-release.md)
 
 ## Планы для улучшения
 

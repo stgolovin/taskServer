@@ -17,7 +17,7 @@
 | Coverage | `REQUIRE_DB=1 npm run test:coverage`, пороги 95/85/90 |
 | Lint/format | Отдельный быстрый job |
 | Branch protection | После первого зелёного прогона: PR + обязательные checks |
-| Deploy | Пока нет; CI не деплоит |
+| Deploy | CI не деплоит; деплой ручной по SSH ([runbook.md](runbook.md)) |
 
 ---
 

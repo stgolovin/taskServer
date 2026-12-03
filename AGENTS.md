@@ -164,8 +164,8 @@ public/
 
 ## 11. Git, релиз и деплой
 
-- Git-репозиторий может быть ещё не инициализирован. Не делай `git init`, commit, push, создание GitHub-репозитория или деплой без явного указания пользователя.
-- CI реализован и зелёный (2026-11-26, [docs/plan-ci.md](docs/plan-ci.md)); деплой ещё в плане [docs/plan-release.md](docs/plan-release.md). Branch protection — ручной шаг.
+- Репозиторий живёт на GitHub (`main`). Не делай `git init`, commit, push, создание репозитория или деплой без явного указания пользователя.
+- CI реализован и зелёный (2026-11-26, [docs/plan-ci.md](docs/plan-ci.md)). Production развёрнут на https://habitude.ru (2026-12-03, [docs/runbook.md](docs/runbook.md)), деплой ручной по SSH; branch protection не включён. Статус и остаток — [docs/plan-release.md](docs/plan-release.md).
 - Секреты — только через env/секреты CI; `.env` в git не попадает.
 - Production: HTTPS, `COOKIE_SECURE=true`, сильный `API_KEY`, закрытый Mongo-порт, `REGISTRATION_OPEN=false` после создания админа.
 
@@ -186,7 +186,7 @@ public/
 
 ## 13. Текущие осознанные ограничения
 
-- CI реализован и зелёный; деплой — в плане, не реализован.
+- CI зелёный; production развёрнут (habitude.ru), но без бэкапа Mongo и внешнего мониторинга; автодеплоя нет.
 - Один админ; нет удаления пользователей; нет сброса пароля.
 - Rate limit логина/пароля — в памяти процесса.
 - Manifest маршрутов и отдельная tombstone-коллекция признаны избыточными.

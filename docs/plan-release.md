@@ -1,6 +1,6 @@
 # План: GitHub, CI, подготовка к деплою, деплой
 
-Статус: **этап 1 выполнен; CI зелёный (этап 2), branch protection не включён; добавлен каркас prod-профилей, этапы 3–4 не завершены**.
+Статус: **этапы 1–4 в основном выполнены: репозиторий и CI готовы, production развёрнут на [habitude.ru](https://habitude.ru) (2026-12-03). Не закрыты: branch protection, firewall (`ufw` выключен), бэкап Mongo, внешний мониторинг**.
 Порядок: 1 → 2 → 3 → 4.
 
 ---
@@ -47,6 +47,8 @@
 
 > **2026-12-03:** добавлен Caddy с автоматическим TLS: `Caddyfile`, сервис `caddy` в prod-override, обязательный `SITE_ADDRESS` в `.env.production.example`. Сервер `tatooine` (Hetzner CPX12, Helsinki, Ubuntu 26.04): Docker 29.10 + compose, deploy-пользователь с sudo, вход по паролю в sshd отключён. Домена пока нет — проверка идёт на `<ip>.nip.io`.
 
+> **2026-12-03 (деплой):** домен `habitude.ru` + `www` подключён, прод развёрнут на коммите `0687f01`. Проверено снаружи и по SSH: `https://habitude.ru/health` → `{"status":"ok","db":"up"}`, HTTP → 308 на HTTPS, HSTS, `www` отвечает; `app` и `mongo` — healthy, `caddy` — up; наружу слушаются только 22/80/443, Mongo и app не опубликованы; `.env.production` — `600 deploy:deploy`, `REGISTRATION_OPEN=false`, `COOKIE_SECURE=true`; первый админ создан, регистрация закрыта. Не сделано: `ufw` выключен, бэкапа Mongo и внешнего мониторинга нет.
+
 ### Конфигурация
 
 - [x] Production compose/override:
@@ -75,15 +77,17 @@
 
 ## 4. Деплой
 
-- [ ] Создать production `.env` с секретами.
-- [ ] Поднять Mongo, приложение и reverse proxy.
-- [ ] Проверить `/health`, HTTPS, cookie (`Secure`, `HttpOnly`).
-- [ ] Зарегистрировать первого админа, затем `REGISTRATION_OPEN=false` и перезапуск.
-- [ ] Smoke-тест: вход, день, создание/закрытие задачи, админка, `/users/:id`.
+- [x] Создать production `.env` с секретами.
+- [x] Поднять Mongo, приложение и reverse proxy.
+- [x] Проверить `/health`, HTTPS, cookie (`Secure`, `HttpOnly`).
+- [x] Зарегистрировать первого админа, затем `REGISTRATION_OPEN=false` и перезапуск.
+- [x] Smoke-тест: вход, день, создание/закрытие задачи, админка, `/users/:id`.
 - [ ] Настроить бэкап по cron и первый прогон.
-- [ ] Зафиксировать rollback-процедуру (предыдущий образ/тег + бэкап).
+- [x] Зафиксировать rollback-процедуру (предыдущий образ/тег + бэкап).
 
-**Нужно от тебя:** сервер (провайдер/IP), домен, способ TLS (Caddy/Nginx/готовый), нужен ли автоматический деплой из GitHub Actions или ручной по SSH.
+**Факт:** прод развёрнут 2026-12-03; `app` и `mongo` healthy, `caddy` up; в базе есть серия, дневные экземпляры и сессии, админ создан. Единственный незакрытый пункт деплоя — бэкап; rollback описан в [runbook.md](runbook.md).
+
+**Решено:** сервер `tatooine`, домен `habitude.ru` + `www`, TLS через Caddy, деплой ручной по SSH ([runbook.md](runbook.md)); автоматического деплоя из CI нет. Осталось эксплуатационное: включить ufw, настроить бэкап Mongo, внешний мониторинг и branch protection.
 
 ---
 
