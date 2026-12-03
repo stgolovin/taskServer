@@ -51,7 +51,7 @@ npm run prod:down
 
 Only Caddy publishes ports (80/443); the app and Mongo stay on the internal Docker network. Caddy requests a Let's Encrypt certificate for `SITE_ADDRESS` on the first start, so that name must already resolve to the server. Without a domain, a temporary `<ip>.nip.io` name works and is replaced later by editing one line.
 
-`API_KEY` and `SITE_ADDRESS` are required in `.env.production`; the dev default `dev-key-change-me` is ignored there. The image contains the UI too, so the same URL serves both. Backups and monitoring are the next stage.
+`API_KEY` and `SITE_ADDRESS` are required in `.env.production`; the dev default `dev-key-change-me` is ignored there. The image contains the UI too, so the same URL serves both. Backups and monitoring are the next stage. Ops commands: [docs/runbook.md](docs/runbook.md).
 
 ## Web UI
 

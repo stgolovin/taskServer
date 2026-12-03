@@ -58,8 +58,9 @@
 - [x] `REGISTRATION_OPEN=false` после создания первого админа.
 - [ ] Firewall: открыты только 80/443 и SSH; Mongo только внутри Docker-сети.
 - [ ] Скрипт бэкапа Mongo (`mongodump`) и проверка восстановления.
-- [ ] Ротация/сбор логов, внешний healthcheck-мониторинг.
-- [ ] Документация: production `.env.example`, runbook, rollback.
+- [x] Ротация логов Docker (`max-size: 10m`, `max-file: 3` на сервис).
+- [ ] Внешний healthcheck-мониторинг (Better Stack / UptimeRobot на `/health`).
+- [x] Документация: production `.env.example`, runbook ([runbook.md](runbook.md)), rollback.
 
 ### Сервер
 

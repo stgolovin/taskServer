@@ -1,0 +1,120 @@
+# Runbook: habitude.ru
+
+Оперативный справочник по продовому серверу. Деплой и план — [plan-release.md](plan-release.md).
+
+## Где что лежит
+
+| Что | Где |
+| --- | --- |
+| Сервер | Hetzner CPX12, Helsinki, `204.168.241.89`, Ubuntu 26.04 |
+| SSH | `ssh tatooine` (алиас в `~/.ssh/config`), пользователь `deploy` |
+| Код | `/home/deploy/taskserver` (git, ветка `main`) |
+| Секреты | `/home/deploy/taskserver/.env.production` (не в git, права 600) |
+| Домен | `habitude.ru` + `www`, DNS у reg.ru (`ns1/ns2.reg.ru`) |
+| TLS | Caddy, автопродление, состояние в volume `taskserver_caddy-data` |
+
+## Базовые команды
+
+Все команды выполняются из `~/taskserver`. Полная форма compose длинная, поэтому удобно один раз определить алиас:
+
+```bash
+alias dc='docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml'
+```
+
+Дальше:
+
+```bash
+dc ps                 # статус контейнеров и health
+dc logs -f --tail 100 app
+dc logs caddy --tail 50
+dc restart caddy
+dc up -d --build      # пересобрать и поднять после git pull
+dc down               # остановить (данные в volume остаются)
+```
+
+Проверка снаружи:
+
+```bash
+curl -s https://habitude.ru/health     # {"status":"ok","db":"up"}
+```
+
+## Деплой обновления
+
+```bash
+ssh tatooine
+cd ~/taskserver
+git pull
+dc up -d --build
+dc ps
+curl -s https://habitude.ru/health
+```
+
+Если менялись только файлы конфигурации (без кода), хватит `dc up -d`.
+
+## Откат
+
+```bash
+git log --oneline -5          # найти предыдущий коммит
+git reset --hard <sha>
+dc up -d --build
+```
+
+Данные в volumes (`mongo-data`, `caddy-data`) откат не затрагивает. Если сломалась схема данных — откат кода не поможет, нужен бэкап Mongo.
+
+## Диагностика
+
+**Сайт не открывается, `502 Bad Gateway`.** Приложение не отвечает:
+
+```bash
+dc ps                  # есть ли app, healthy ли
+dc logs app --tail 50  # ошибка старта, обычно Mongo или env
+dc exec app node -e "fetch('http://127.0.0.1:3000/health').then(r=>r.text()).then(console.log)"
+```
+
+**Сертификат не выпускается.** Смотреть логи Caddy:
+
+```bash
+dc logs caddy --tail 80 | grep -i -E 'error|obtain|acme'
+dig +short habitude.ru            # должен вернуть 204.168.241.89
+curl -I http://habitude.ru/       # должен быть 308 на https
+```
+
+Типичные причины: DNS не указывает на сервер, 80/443 заняты, закончился лимит Let's Encrypt. После исправления — `dc restart caddy`, иначе он ждёт в backoff до 20 минут.
+
+**Кончилось место.**
+
+```bash
+df -h /
+docker system df
+docker image prune -f
+```
+
+Логи ограничены 10 МБ × 3 файла на контейнер, но образы и кэш сборки растут. Полный диск сначала ломает Mongo.
+
+**Кончилась память / сервер тормозит.**
+
+```bash
+free -m
+docker stats --no-stream
+```
+
+Swap 2 ГБ уже включён. Если приложение стабильно ест больше — смотреть утечку, а не увеличивать swap.
+
+**Mongo не отвечает.**
+
+```bash
+dc exec mongo mongosh --quiet --eval 'db.adminCommand("ping")'
+dc logs mongo --tail 50
+```
+
+## Безопасность
+
+- Вход по SSH только по ключу (`PasswordAuthentication no`).
+- Наружу открыты только 80/443, Mongo доступна только внутри Docker-сети.
+- Регистрация новых пользователей закрыта (`REGISTRATION_OPEN=false`).
+- Секреты лежат только в `.env.production` на сервере и в переменных CI.
+
+## Чего пока нет
+
+- Бэкапа Mongo (`mongodump`) — единственная копия данных живёт на сервере.
+- Внешнего мониторинга: если сайт упадёт, узнаете об этом только при заходе.
