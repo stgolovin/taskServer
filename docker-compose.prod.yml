@@ -18,6 +18,9 @@ services:
         max-size: '10m'
         max-file: '3'
     command: ['node', 'scripts/reminders.js']
+    # The image healthcheck probes HTTP on :3000; the worker serves no HTTP.
+    healthcheck:
+      disable: true
     environment:
       NODE_ENV: production
       MONGODB_URI: mongodb://mongo:27017
