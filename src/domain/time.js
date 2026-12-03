@@ -9,12 +9,27 @@ const WEEK_RE = /^(\d{4})-W(\d{2})$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const formatters = new Map();
+const timeFormatters = new Map();
 
 function formatter(timeZone) {
   let instance = formatters.get(timeZone);
   if (!instance) {
     instance = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
     formatters.set(timeZone, instance);
+  }
+  return instance;
+}
+
+function timeFormatter(timeZone) {
+  let instance = timeFormatters.get(timeZone);
+  if (!instance) {
+    instance = new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    });
+    timeFormatters.set(timeZone, instance);
   }
   return instance;
 }
@@ -55,6 +70,13 @@ export function dayKey(date, timeZone = 'UTC') {
 
 export function todayIn(timeZone = 'UTC', now = new Date()) {
   return dayKey(now, timeZone);
+}
+
+/** Minutes since local midnight (0–1439) in the given zone. */
+export function minutesInDay(date, timeZone = 'UTC') {
+  const parts = timeFormatter(timeZone).formatToParts(date);
+  const get = (type) => Number(parts.find((part) => part.type === type)?.value);
+  return get('hour') * 60 + get('minute');
 }
 
 export function addDays(dateStr, amount) {

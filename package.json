@@ -25,13 +25,15 @@
     "prod:down": "docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml down",
     "prod:logs": "docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml logs -f app",
     "db:wipe": "node --env-file-if-exists=.env scripts/db-wipe.js",
+    "reminders": "node --env-file-if-exists=.env scripts/reminders.js",
     "lint": "eslint .",
     "format": "prettier --write \"src/**/*.js\" \"public/**/*.{js,css,html}\" \"test/**/*.js\" \"scripts/**/*.js\" \"playwright.config.js\"",
     "format:check": "prettier --check \"src/**/*.js\" \"public/**/*.{js,css,html}\" \"test/**/*.js\" \"scripts/**/*.js\" \"playwright.config.js\""
   },
   "dependencies": {
     "express": "^5.3.0",
-    "mongodb": "^7.9.1"
+    "mongodb": "^7.9.1",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

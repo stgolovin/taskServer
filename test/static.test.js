@@ -69,3 +69,51 @@ describe('static hosting', () => {
     assert.deepEqual(res.body, { status: 'degraded', db: 'down' });
   });
 });
+
+describe('PWA assets', () => {
+  it('serves a web app manifest with standalone display and icons', async () => {
+    const res = await request(app()).get('/manifest.webmanifest').expect(200);
+    assert.match(res.headers['content-type'], /application\/manifest\+json/);
+
+    const manifest = JSON.parse(res.text);
+    assert.equal(manifest.name, 'Задачи');
+    assert.equal(manifest.short_name, 'Задачи');
+    assert.equal(manifest.lang, 'ru');
+    assert.equal(manifest.start_url, '/');
+    assert.equal(manifest.scope, '/');
+    assert.equal(manifest.display, 'standalone');
+    assert.equal(manifest.theme_color, '#f6f4ef');
+    assert.equal(manifest.background_color, '#f6f4ef');
+
+    const sizes = manifest.icons.map((icon) => icon.sizes);
+    for (const size of ['192x192', '512x512']) {
+      assert.ok(sizes.includes(size), `manifest must declare ${size}`);
+    }
+    assert.ok(manifest.icons.some((icon) => icon.purpose?.includes('maskable')));
+  });
+
+  it('serves every manifest icon and the apple touch icon', async () => {
+    const manifest = JSON.parse((await request(app()).get('/manifest.webmanifest').expect(200)).text);
+    for (const icon of manifest.icons) {
+      const res = await request(app()).get(icon.src).expect(200);
+      assert.match(res.headers['content-type'], /image\/png/, icon.src);
+    }
+
+    const apple = await request(app()).get('/icons/apple-touch-icon.png').expect(200);
+    assert.match(apple.headers['content-type'], /image\/png/);
+  });
+
+  it('links the manifest and the apple touch icon from the shell', async () => {
+    const res = await request(app()).get('/').expect(200);
+    assert.match(res.text, /<link rel="manifest" href="\/manifest\.webmanifest"/);
+    assert.match(res.text, /<link rel="apple-touch-icon" href="\/icons\/apple-touch-icon\.png"/);
+  });
+
+  it('serves the service worker uncached with push and click handlers', async () => {
+    const res = await request(app()).get('/sw.js').expect(200);
+    assert.match(res.headers['content-type'], /javascript/);
+    assert.match(res.headers['cache-control'], /no-cache/);
+    assert.match(res.text, /addEventListener\('push'/);
+    assert.match(res.text, /addEventListener\('notificationclick'/);
+  });
+});

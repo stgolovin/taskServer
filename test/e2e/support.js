@@ -57,6 +57,14 @@ export async function mockApi(page, scenario = {}) {
       return json(route, 200, { data: { user } });
     }
 
+    if (method === 'GET' && path === '/api/push/config') {
+      return json(route, 200, { data: { enabled: true, publicKey: 'test-public-key' } });
+    }
+
+    if (method === 'GET' && path === '/api/push/subscriptions') {
+      return json(route, 200, { data: [] });
+    }
+
     if (method === 'GET' && path === '/api/days') {
       const from = url.searchParams.get('from');
       const to = url.searchParams.get('to');

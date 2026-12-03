@@ -39,6 +39,11 @@ export function createDayInstancesRepo(collection) {
         .toArray();
     },
 
+    /** Open tasks for one local day — the reminder worker's only read. */
+    countOpen(userId, date) {
+      return collection.countDocuments({ userId, date, status: 'open' });
+    },
+
     findById(id) {
       const _id = asObjectId(id);
       return _id ? collection.findOne({ _id }) : null;

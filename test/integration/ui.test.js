@@ -13,15 +13,72 @@ async function settle() {
   if (activeApi) await flushUntil(() => activeApi.pending() === 0);
 }
 
-async function mount({ api, url = 'http://localhost/day/2026-11-22', now } = {}) {
+async function mount({ api, url = 'http://localhost/day/2026-11-22', now, prepare } = {}) {
   activeApi = api;
   const { doc, window } = loadPage(url);
+  if (prepare) prepare(window);
   const app = mountApp({ document: doc, window, api, ...(now ? { now } : {}) });
   await settle();
   return { doc, window, app };
 }
 
 const submit = (doc, selector) => fire(doc.querySelector(selector), 'submit');
+
+function makePushSubscription(endpoint = 'https://push.example.com/device') {
+  return {
+    endpoint,
+    toJSON() {
+      return { endpoint, keys: { p256dh: 'B'.repeat(87), auth: 'A'.repeat(22) } };
+    },
+    async unsubscribe() {},
+  };
+}
+
+/** Installs fake Service Worker / Push / Notification APIs on a jsdom window. */
+function installPush(
+  window,
+  { permission = 'granted', subscription = null, ios = false, standalone = false, requestPermission = null } = {},
+) {
+  let current = subscription;
+  const registration = {
+    pushManager: {
+      async getSubscription() {
+        return current;
+      },
+      async subscribe() {
+        current = makePushSubscription();
+        return current;
+      },
+    },
+  };
+
+  Object.defineProperty(window.navigator, 'serviceWorker', {
+    configurable: true,
+    value: {
+      register: async () => registration,
+      getRegistration: async () => registration,
+      ready: Promise.resolve(registration),
+    },
+  });
+  Object.defineProperty(window, 'PushManager', { configurable: true, value: function PushManager() {} });
+  Object.defineProperty(window, 'Notification', {
+    configurable: true,
+    value: {
+      permission,
+      requestPermission: async () => (requestPermission ? requestPermission() : permission),
+    },
+  });
+
+  if (ios) {
+    Object.defineProperty(window.navigator, 'userAgent', {
+      configurable: true,
+      value:
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
+    });
+  }
+  Object.defineProperty(window.navigator, 'standalone', { configurable: true, value: standalone });
+  return registration;
+}
 
 describe('auth screens', () => {
   it('sends anonymous visitors to login', async () => {
@@ -623,6 +680,13 @@ describe('month panel', () => {
 });
 
 describe('profile', () => {
+  async function openProfile({ api, prepare } = {}) {
+    const mounted = await mount({ api, prepare });
+    await mounted.app.navigate('/profile');
+    await settle();
+    return mounted;
+  }
+
   it('saves the time zone', async () => {
     const api = createFakeApi();
     const { doc, app } = await mount({ api });
@@ -636,6 +700,117 @@ describe('profile', () => {
 
     assert.deepEqual(api.calls.timezone, ['Europe/Berlin']);
     assert.match(doc.getElementById('timezone-status').textContent, /сохранён/);
+  });
+
+  it('reports browsers without push support', async () => {
+    const api = createFakeApi();
+    const { doc } = await openProfile({ api });
+
+    assert.match(doc.getElementById('notifications-status').textContent, /не поддерживает/);
+    assert.equal(doc.getElementById('notifications-form').hidden, true);
+    assert.equal(api.calls.pushConfig, 0);
+  });
+
+  it('asks iPhone users to install the PWA first', async () => {
+    const api = createFakeApi();
+    const { doc } = await openProfile({ api, prepare: (window) => installPush(window, { ios: true }) });
+
+    assert.equal(doc.getElementById('notifications-hint').hidden, false);
+    assert.match(doc.getElementById('notifications-hint').textContent, /экрана «Домой»/);
+    assert.equal(doc.getElementById('notifications-subscribe').disabled, true);
+  });
+
+  it('explains a denied notification permission', async () => {
+    const api = createFakeApi();
+    const { doc } = await openProfile({ api, prepare: (window) => installPush(window, { permission: 'denied' }) });
+
+    assert.equal(doc.getElementById('notifications-hint').hidden, false);
+    assert.match(doc.getElementById('notifications-hint').textContent, /отклонено/);
+    assert.equal(doc.getElementById('notifications-subscribe').disabled, true);
+  });
+
+  it('says when the server has no push keys', async () => {
+    const api = createFakeApi({ push: { enabled: false } });
+    const { doc } = await openProfile({ api, prepare: (window) => installPush(window) });
+
+    assert.match(doc.getElementById('notifications-status').textContent, /не настроены на сервере/);
+    assert.equal(doc.getElementById('notifications-form').hidden, true);
+  });
+
+  it('connects this device and enables the summary', async () => {
+    const api = createFakeApi();
+    const { doc } = await openProfile({ api, prepare: (window) => installPush(window) });
+
+    doc.getElementById('notifications-subscribe').click();
+    await settle();
+
+    assert.equal(api.calls.pushSubscribe.length, 1);
+    assert.match(api.calls.pushSubscribe[0].endpoint, /push\.example\.com/);
+    assert.equal(api.calls.pushSubscribe[0].keys.p256dh.length, 87);
+    assert.deepEqual(api.calls.notifications, [{ enabled: true, summaryTime: '09:00' }]);
+    assert.match(doc.getElementById('notifications-status').textContent, /Сводка включена.*Это устройство подключено/);
+    assert.equal(doc.getElementById('notifications-subscribe').hidden, true);
+    assert.equal(doc.getElementById('notifications-unsubscribe').hidden, false);
+    assert.match(doc.getElementById('notifications-device-status').textContent, /подключено/);
+  });
+
+  it('does not subscribe when the permission prompt is declined', async () => {
+    const api = createFakeApi();
+    const { doc } = await openProfile({
+      api,
+      prepare: (window) => installPush(window, { permission: 'default', requestPermission: () => 'denied' }),
+    });
+
+    doc.getElementById('notifications-subscribe').click();
+    await settle();
+
+    assert.equal(api.calls.pushSubscribe.length, 0);
+    assert.equal(doc.getElementById('notifications-hint').hidden, false);
+    assert.match(doc.getElementById('notifications-hint').textContent, /отклонено/);
+    assert.equal(doc.getElementById('notifications-subscribe').disabled, true);
+  });
+
+  it('saves the summary time and the enabled flag', async () => {
+    const api = createFakeApi();
+    const { doc } = await openProfile({ api, prepare: (window) => installPush(window) });
+
+    doc.getElementById('notifications-time').value = '07:30';
+    doc.getElementById('notifications-enabled').checked = true;
+    submit(doc, '#notifications-form');
+    await settle();
+
+    assert.deepEqual(api.calls.notifications, [{ enabled: true, summaryTime: '07:30' }]);
+    assert.match(doc.getElementById('notifications-status').textContent, /сохранены/);
+  });
+
+  it('disconnects the current device', async () => {
+    const endpoint = 'https://push.example.com/device';
+    const api = createFakeApi({
+      push: { devices: [{ id: 'd1', endpoint, userAgent: 'test', createdAt: ISO, lastSeenAt: ISO }] },
+    });
+    const { doc } = await openProfile({
+      api,
+      prepare: (window) => installPush(window, { subscription: makePushSubscription(endpoint) }),
+    });
+
+    assert.equal(doc.getElementById('notifications-unsubscribe').hidden, false);
+    doc.getElementById('notifications-unsubscribe').click();
+    await settle();
+
+    assert.deepEqual(api.calls.pushUnsubscribe, ['d1']);
+    assert.match(doc.getElementById('notifications-device-status').textContent, /отключено/);
+  });
+
+  it('shows an error when notification settings do not save', async () => {
+    const api = createFakeApi({
+      failures: { notifications: new ApiError('internal_error', 'Не сохранилось', { status: 500 }) },
+    });
+    const { doc } = await openProfile({ api, prepare: (window) => installPush(window) });
+
+    submit(doc, '#notifications-form');
+    await settle();
+
+    assert.match(doc.getElementById('notifications-status').textContent, /Не сохранилось/);
   });
 
   it('logs out to the login screen', async () => {

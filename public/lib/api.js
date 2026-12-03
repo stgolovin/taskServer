@@ -86,6 +86,24 @@ export function createApi({ basePath = '/api', fetchImpl = globalThis.fetch } = 
       async updateTimezone(timezone) {
         return (await request('/auth/me', { method: 'PATCH', body: { timezone } }))?.data?.user ?? null;
       },
+      async updateNotifications(notifications) {
+        return (await request('/auth/me', { method: 'PATCH', body: { notifications } }))?.data?.user ?? null;
+      },
+    },
+
+    push: {
+      async config() {
+        return (await request('/push/config'))?.data ?? null;
+      },
+      async subscriptions() {
+        return (await request('/push/subscriptions'))?.data ?? [];
+      },
+      async subscribe(subscription) {
+        return (await request('/push/subscriptions', { method: 'POST', body: subscription }))?.data ?? null;
+      },
+      async unsubscribe(id) {
+        return request(`/push/subscriptions/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      },
     },
 
     days: {

@@ -52,8 +52,11 @@ export function createAuthRouter({ auth, sessionService, config, middleware }) {
   });
 
   router.patch('/me', middleware.requireUser, async (req, res) => {
-    const updated = await auth.changeTimezone(req.user, req.body?.timezone);
-    res.json({ data: { user: toPublicUser(updated) } });
+    const body = req.body ?? {};
+    let user = req.user;
+    if (body.timezone !== undefined) user = await auth.changeTimezone(user, body.timezone);
+    if (body.notifications !== undefined) user = await auth.changeNotifications(user, body.notifications);
+    res.json({ data: { user: toPublicUser(user) } });
   });
 
   router.post('/password', middleware.requireUser, async (req, res) => {

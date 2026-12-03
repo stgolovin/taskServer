@@ -8,6 +8,7 @@ import {
   isEditableDate,
   isValidDate,
   isValidTimeZone,
+  minutesInDay,
   previousWeekKey,
   startOfWeek,
   todayIn,
@@ -111,5 +112,14 @@ describe('time zones', () => {
     for (const value of ['Mars/Olympus', 'UTC+7', '', null, 'asia/saigon']) {
       assert.equal(isValidTimeZone(value), false, String(value));
     }
+  });
+
+  it('returns minutes since local midnight including DST', () => {
+    assert.equal(minutesInDay(new Date('2026-12-03T02:30:00.000Z'), 'Asia/Saigon'), 570);
+    assert.equal(minutesInDay(new Date('2026-12-03T23:30:00.000Z'), 'UTC'), 1410);
+    assert.equal(minutesInDay(new Date('2026-12-03T08:00:00.000Z'), 'Europe/Berlin'), 540);
+    assert.equal(minutesInDay(new Date('2026-07-01T08:00:00.000Z'), 'Europe/Berlin'), 600);
+    assert.equal(minutesInDay(new Date('2026-03-29T00:30:00.000Z'), 'Europe/Berlin'), 90);
+    assert.equal(minutesInDay(new Date('2026-03-29T01:30:00.000Z'), 'Europe/Berlin'), 210);
   });
 });

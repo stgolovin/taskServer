@@ -1067,9 +1067,10 @@ input[type='password']:focus-visible {
   }
 }
 
-/* Native number/date controls keep the same underline treatment. */
+/* Native number/date/time controls keep the same underline treatment. */
 input[type='number'],
-input[type='date'] {
+input[type='date'],
+input[type='time'] {
   font-family: inherit;
   line-height: inherit;
   color: inherit;
@@ -1081,7 +1082,8 @@ input[type='date'] {
 }
 
 input[type='number']:focus,
-input[type='date']:focus {
+input[type='date']:focus,
+input[type='time']:focus {
   outline: none;
   border-bottom-color: var(--seal);
   box-shadow: 0 1px 0 0 var(--seal);
@@ -1765,6 +1767,42 @@ input[type='date']:focus {
 
 @media (max-width: 34rem) {
   .move-form input[type='date'] {
+    min-height: var(--tap);
+    font-size: var(--control-font);
+  }
+}
+
+/* ---------- notifications ---------- */
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 0.88rem;
+  line-height: 1.4;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.checkbox-row input[type='checkbox'] {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--seal);
+}
+
+.notifications-hint {
+  margin: 0 0 0.6rem;
+  line-height: 1.55;
+}
+
+#notifications-device-status:empty {
+  display: none;
+}
+
+@media (max-width: 34rem) {
+  .checkbox-row {
     min-height: var(--tap);
     font-size: var(--control-font);
   }

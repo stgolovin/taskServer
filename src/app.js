@@ -16,6 +16,7 @@ import {
   createWeekInstancesRouter,
   createWeeksRouter,
 } from './routes/days.js';
+import { createPushRouter } from './routes/push.js';
 
 const publicDir = fileURLToPath(new URL('../public', import.meta.url));
 
@@ -33,6 +34,7 @@ export function createApp({
   stats = null,
   dayService = null,
   seriesService = null,
+  push = null,
   clock = () => new Date(),
   config = {},
 }) {
@@ -60,6 +62,8 @@ export function createApp({
       etag: true,
       setHeaders(res, filePath) {
         if (filePath.endsWith('index.html')) res.setHeader('Cache-Control', 'no-store');
+        // The service worker must revalidate so a new version is picked up.
+        else if (filePath.endsWith('sw.js')) res.setHeader('Cache-Control', 'no-cache');
       },
     }),
   );
@@ -72,6 +76,10 @@ export function createApp({
 
   if (sessionAuth && stats) {
     app.use('/api/me', sessionAuth.requireUser, createMeRouter({ stats }));
+  }
+
+  if (sessionAuth && push) {
+    app.use('/api/push', createPushRouter({ push, middleware: sessionAuth }));
   }
 
   if (dayService && seriesService && users) {

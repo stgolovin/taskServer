@@ -1,4 +1,13 @@
-export const WIPE_COLLECTIONS = ['task_events', 'task_series', 'day_instances', 'week_instances', 'sessions', 'users'];
+export const WIPE_COLLECTIONS = [
+  'task_events',
+  'task_series',
+  'day_instances',
+  'week_instances',
+  'push_subscriptions',
+  'push_reminders',
+  'sessions',
+  'users',
+];
 
 /**
  * Counts (and optionally deletes) user data. Dry-run by default:

@@ -10,8 +10,10 @@ import { createUsersRepo } from './repos/users.js';
 import { createEventsRepo } from './repos/events.js';
 import { createSeriesRepo } from './repos/series.js';
 import { createDayInstancesRepo } from './repos/dayInstances.js';
+import { createPushSubscriptionsRepo } from './repos/pushSubscriptions.js';
 import { createWeekInstancesRepo } from './repos/weekInstances.js';
 import { createDayService } from './services/days.js';
+import { createPushService } from './services/push.js';
 import { createSeriesService } from './services/series.js';
 import { createStatsService } from './stats.js';
 
@@ -31,12 +33,14 @@ async function main() {
   const seriesRepo = createSeriesRepo(db.collection('task_series'));
   const dayInstances = createDayInstancesRepo(db.collection('day_instances'));
   const weekInstances = createWeekInstancesRepo(db.collection('week_instances'));
+  const pushSubscriptions = createPushSubscriptionsRepo(db.collection('push_subscriptions'));
   await users.ensureIndexes();
   await sessions.ensureIndexes();
   await events.ensureIndexes();
   await seriesRepo.ensureIndexes();
   await dayInstances.ensureIndexes();
   await weekInstances.ensureIndexes();
+  await pushSubscriptions.ensureIndexes();
 
   const sessionService = createSessionService({ repo: sessions });
   const auth = createAuthService({
@@ -51,6 +55,7 @@ async function main() {
     days: dayInstances,
     weeks: weekInstances,
   });
+  const push = createPushService({ repo: pushSubscriptions, vapid: config.vapid });
 
   const app = createApp({
     db,
@@ -62,6 +67,7 @@ async function main() {
     stats,
     dayService,
     seriesService,
+    push,
     config,
   });
   const server = createServer(app);

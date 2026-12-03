@@ -41,6 +41,12 @@ async function seed() {
   await db.collection('task_series').insertOne({ userId: 'u', title: 'series', createdAt: now, updatedAt: now });
   await db.collection('day_instances').insertOne({ userId: 'u', date: '2026-11-22', createdAt: now, updatedAt: now });
   await db.collection('week_instances').insertOne({ userId: 'u', week: '2026-W47', createdAt: now, updatedAt: now });
+  await db
+    .collection('push_subscriptions')
+    .insertOne({ userId: 'u', endpoint: 'https://push.example.com/1', createdAt: now, updatedAt: now });
+  await db
+    .collection('push_reminders')
+    .insertOne({ userId: 'u', date: '2026-11-22', type: 'daily', status: 'sent', createdAt: now });
 }
 
 describe('database wipe', { skip: skipReason }, () => {
@@ -63,6 +69,8 @@ describe('database wipe', { skip: skipReason }, () => {
       task_series: 1,
       day_instances: 1,
       week_instances: 1,
+      push_subscriptions: 1,
+      push_reminders: 1,
       sessions: 1,
       users: 1,
     });

@@ -25,7 +25,7 @@ export function createUsersRepo(collection) {
       return collection.findOne({ _id: id });
     },
 
-    async create({ username, passwordHash, role, timezone = 'UTC', at = new Date() }) {
+    async create({ username, passwordHash, role, timezone = 'UTC', notifications = null, at = new Date() }) {
       const now = at;
       const doc = {
         username,
@@ -33,6 +33,7 @@ export function createUsersRepo(collection) {
         role,
         status: 'active',
         timezone,
+        ...(notifications ? { notifications } : {}),
         createdAt: now,
         lastLoginAt: null,
         lastActivityAt: now,
@@ -56,6 +57,19 @@ export function createUsersRepo(collection) {
         { $set: { timezone, updatedAt: at } },
         { returnDocument: 'after' },
       );
+    },
+
+    async updateNotifications(id, notifications, at = new Date()) {
+      return collection.findOneAndUpdate(
+        { _id: id },
+        { $set: { notifications, updatedAt: at } },
+        { returnDocument: 'after' },
+      );
+    },
+
+    /** Active users who opted in to the daily reminder. */
+    listNotificationUsers() {
+      return collection.find({ status: 'active', 'notifications.enabled': true }).toArray();
     },
 
     async setPassword(id, passwordHash, at = new Date()) {

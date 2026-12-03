@@ -10,11 +10,14 @@ import { connectMongo } from '../../src/db.js';
 import { createLogger } from '../../src/lib/logger.js';
 import { createDayInstancesRepo } from '../../src/repos/dayInstances.js';
 import { createEventsRepo } from '../../src/repos/events.js';
+import { createPushSubscriptionsRepo } from '../../src/repos/pushSubscriptions.js';
+import { createRemindersRepo } from '../../src/repos/reminders.js';
 import { createSeriesRepo } from '../../src/repos/series.js';
 import { createSessionsRepo } from '../../src/repos/sessions.js';
 import { createUsersRepo } from '../../src/repos/users.js';
 import { createWeekInstancesRepo } from '../../src/repos/weekInstances.js';
 import { createDayService } from '../../src/services/days.js';
+import { createPushService } from '../../src/services/push.js';
 import { createSeriesService } from '../../src/services/series.js';
 import { createStatsService } from '../../src/stats.js';
 import { createClock } from './clock.js';
@@ -26,7 +29,15 @@ export const TEST_COLLECTIONS = Object.freeze([
   'task_series',
   'day_instances',
   'week_instances',
+  'push_subscriptions',
+  'push_reminders',
 ]);
+
+export const TEST_VAPID = Object.freeze({
+  publicKey: 'test-public-key',
+  privateKey: 'test-private-key',
+  subject: 'mailto:test@example.com',
+});
 
 export const FAST_PASSWORDS = Object.freeze({
   hash: (password) => hashPassword(password, { N: 1024, r: 8, p: 1 }),
@@ -82,6 +93,8 @@ export async function createTestServer({ dbName, start = '2026-11-22T12:00:00.00
   const seriesRepo = createSeriesRepo(db.collection('task_series'));
   const dayInstances = createDayInstancesRepo(db.collection('day_instances'));
   const weekInstances = createWeekInstancesRepo(db.collection('week_instances'));
+  const pushSubscriptions = createPushSubscriptionsRepo(db.collection('push_subscriptions'));
+  const pushReminders = createRemindersRepo(db.collection('push_reminders'));
 
   await Promise.all([
     users.ensureIndexes(),
@@ -90,6 +103,8 @@ export async function createTestServer({ dbName, start = '2026-11-22T12:00:00.00
     seriesRepo.ensureIndexes(),
     dayInstances.ensureIndexes(),
     weekInstances.ensureIndexes(),
+    pushSubscriptions.ensureIndexes(),
+    pushReminders.ensureIndexes(),
   ]);
 
   const sessionService = createSessionService({ repo: sessionsRepo, clock: clock.now });
@@ -113,7 +128,7 @@ export async function createTestServer({ dbName, start = '2026-11-22T12:00:00.00
     clock: clock.now,
   });
 
-  function buildApp({ registrationOpen = true, limiter } = {}) {
+  function buildApp({ registrationOpen = true, limiter, vapid = TEST_VAPID } = {}) {
     const auth = createAuthService({
       users,
       sessionService,
@@ -122,6 +137,7 @@ export async function createTestServer({ dbName, start = '2026-11-22T12:00:00.00
       registrationOpen,
       clock: clock.now,
     });
+    const push = createPushService({ repo: pushSubscriptions, vapid, clock: clock.now });
 
     return createApp({
       db,
@@ -133,6 +149,7 @@ export async function createTestServer({ dbName, start = '2026-11-22T12:00:00.00
       stats,
       dayService,
       seriesService,
+      push,
       clock: clock.now,
       config: { ...config, registrationOpen },
     });
@@ -155,6 +172,8 @@ export async function createTestServer({ dbName, start = '2026-11-22T12:00:00.00
     seriesRepo,
     dayInstances,
     weekInstances,
+    pushSubscriptions,
+    pushReminders,
     sessionService,
     stats,
     dayService,
@@ -172,7 +191,14 @@ export async function createTestServer({ dbName, start = '2026-11-22T12:00:00.00
 
     async createUser(
       username,
-      { role = 'user', timezone = 'UTC', createdAt = DEFAULT_CREATED_AT, password = 'correct horse' } = {},
+      {
+        role = 'user',
+        timezone = 'UTC',
+        createdAt = DEFAULT_CREATED_AT,
+        password = 'correct horse',
+        status = 'active',
+        notifications = null,
+      } = {},
     ) {
       const _id = new ObjectId();
       const doc = {
@@ -180,8 +206,9 @@ export async function createTestServer({ dbName, start = '2026-11-22T12:00:00.00
         username,
         passwordHash: await FAST_PASSWORDS.hash(password),
         role,
-        status: 'active',
+        status,
         timezone,
+        ...(notifications ? { notifications } : {}),
         createdAt,
         lastLoginAt: null,
         lastActivityAt: createdAt,

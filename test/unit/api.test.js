@@ -100,6 +100,54 @@ describe('api client: auth', () => {
       JSON.stringify({ currentPassword: 'old pass', newPassword: 'new password' }),
     );
   });
+
+  it('updates notification settings', async () => {
+    const notifications = { enabled: true, summaryTime: '08:00' };
+    const fetchImpl = fakeFetch(() => json({ data: { user: { ...user, notifications } } }));
+    const api = createApi({ fetchImpl });
+
+    const updated = await api.auth.updateNotifications(notifications);
+
+    assert.deepEqual(updated.notifications, notifications);
+    assert.equal(fetchImpl.calls[0].url, '/api/auth/me');
+    assert.equal(fetchImpl.calls[0].init.method, 'PATCH');
+    assert.equal(fetchImpl.calls[0].init.body, JSON.stringify({ notifications }));
+  });
+});
+
+describe('api client: push', () => {
+  it('reads the config and the subscription list', async () => {
+    const fetchImpl = fakeFetch((url) =>
+      url.endsWith('/config')
+        ? json({ data: { enabled: true, publicKey: 'pub' } })
+        : json({ data: [{ id: 'd1', endpoint: 'https://push.example.com/1' }] }),
+    );
+    const api = createApi({ fetchImpl });
+
+    assert.deepEqual(await api.push.config(), { enabled: true, publicKey: 'pub' });
+    assert.equal(fetchImpl.calls[0].url, '/api/push/config');
+
+    const subscriptions = await api.push.subscriptions();
+    assert.equal(subscriptions.length, 1);
+    assert.equal(fetchImpl.calls[1].url, '/api/push/subscriptions');
+  });
+
+  it('creates and deletes a subscription', async () => {
+    const fetchImpl = fakeFetch((url, init) =>
+      init.method === 'POST' ? json({ data: { id: 'd1' } }, 201) : { ok: true, status: 204, json: async () => ({}) },
+    );
+    const api = createApi({ fetchImpl });
+    const payload = { endpoint: 'https://push.example.com/1', keys: { p256dh: 'p', auth: 'a' } };
+
+    assert.deepEqual(await api.push.subscribe(payload), { id: 'd1' });
+    assert.equal(fetchImpl.calls[0].url, '/api/push/subscriptions');
+    assert.equal(fetchImpl.calls[0].init.method, 'POST');
+    assert.equal(fetchImpl.calls[0].init.body, JSON.stringify(payload));
+
+    assert.equal(await api.push.unsubscribe('d1'), null);
+    assert.equal(fetchImpl.calls[1].url, '/api/push/subscriptions/d1');
+    assert.equal(fetchImpl.calls[1].init.method, 'DELETE');
+  });
 });
 
 describe('api client: days', () => {

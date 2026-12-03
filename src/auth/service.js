@@ -1,7 +1,14 @@
 import { HttpError, conflict, forbidden, unauthorized } from '../lib/errors.js';
+import { normalizeNotificationSettings } from '../domain/notifications.js';
 import { DEFAULT_SCRYPT_PARAMS, hashPassword, verifyPassword } from './passwords.js';
 import { createLoginLimiter } from './rateLimit.js';
-import { normalizeUsername, validateCredentials, validatePassword, validateTimeZone } from './validation.js';
+import {
+  normalizeUsername,
+  validateCredentials,
+  validateNotificationSettings,
+  validatePassword,
+  validateTimeZone,
+} from './validation.js';
 
 const GENERIC_LOGIN_ERROR = 'Неверный логин или пароль';
 
@@ -22,6 +29,7 @@ export function toPublicUser(user) {
     id: user._id?.toHexString?.() ?? String(user._id),
     username: user.username,
     timezone: user.timezone ?? 'UTC',
+    notifications: normalizeNotificationSettings(user.notifications),
     role: user.role,
     status: user.status,
     createdAt: user.createdAt?.toISOString?.() ?? user.createdAt,
@@ -62,6 +70,7 @@ export function createAuthService({
           passwordHash,
           role: desiredRole,
           timezone: zone,
+          notifications: normalizeNotificationSettings(),
           at: clock(),
         });
       } catch (error) {
@@ -79,6 +88,7 @@ export function createAuthService({
               passwordHash,
               role: 'user',
               timezone: zone,
+              notifications: normalizeNotificationSettings(),
               at: clock(),
             });
           } catch (retryError) {
@@ -137,7 +147,13 @@ export function createAuthService({
       const passwordHash = await passwords.hash(credentials.password);
 
       try {
-        return await users.create({ username: credentials.username, passwordHash, role: 'user', timezone: zone });
+        return await users.create({
+          username: credentials.username,
+          passwordHash,
+          role: 'user',
+          timezone: zone,
+          notifications: normalizeNotificationSettings(),
+        });
       } catch (error) {
         if (error?.keyPattern?.username) throw conflict('Это имя уже занято', 'username_taken');
         throw error;
@@ -147,6 +163,12 @@ export function createAuthService({
     async changeTimezone(user, timezone) {
       const zone = validateTimeZone(timezone, { required: true });
       return users.updateTimezone(user._id, zone, clock());
+    },
+
+    async changeNotifications(user, notifications) {
+      const current = normalizeNotificationSettings(user.notifications);
+      const next = validateNotificationSettings(notifications, { fallbackSummaryTime: current.summaryTime });
+      return users.updateNotifications(user._id, next, clock());
     },
 
     async changePassword(user, { currentPassword, newPassword } = {}, { currentToken } = {}) {

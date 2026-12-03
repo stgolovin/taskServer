@@ -9,6 +9,7 @@ export const regularUser = {
   role: 'user',
   status: 'active',
   timezone: 'UTC',
+  notifications: { enabled: false, summaryTime: '09:00' },
   createdAt: ISO,
   lastLoginAt: ISO,
 };
@@ -138,9 +139,15 @@ export function createFakeApi({
   adminWeek = weekDays(),
   selfStats = DEFAULT_SELF_STATS,
   selfActivity = makeActivity(),
+  push = { enabled: true, publicKey: 'test-public-key', devices: [] },
   failures = {},
 } = {}) {
   const state = { day: { ...day, tasks: day.tasks.map((task) => ({ ...task })) }, week };
+  const pushState = {
+    enabled: push?.enabled ?? true,
+    publicKey: push?.publicKey ?? 'test-public-key',
+    devices: (push?.devices ?? []).map((device) => ({ ...device })),
+  };
   const calls = {
     me: 0,
     login: [],
@@ -148,6 +155,11 @@ export function createFakeApi({
     logout: 0,
     password: [],
     timezone: [],
+    notifications: [],
+    pushConfig: 0,
+    pushList: 0,
+    pushSubscribe: [],
+    pushUnsubscribe: [],
     day: [],
     range: 0,
     progress: [],
@@ -213,6 +225,42 @@ export function createFakeApi({
         calls.timezone.push(timezone);
         if (failures.timezone) throw failures.timezone;
         return { ...regularUser, timezone };
+      },
+      async updateNotifications(notifications) {
+        calls.notifications.push(notifications);
+        if (failures.notifications) throw failures.notifications;
+        return { ...regularUser, notifications: { ...notifications } };
+      },
+    },
+    push: {
+      async config() {
+        calls.pushConfig += 1;
+        if (failures.pushConfig) throw failures.pushConfig;
+        return { enabled: pushState.enabled, publicKey: pushState.enabled ? pushState.publicKey : null };
+      },
+      async subscriptions() {
+        calls.pushList += 1;
+        if (failures.pushList) throw failures.pushList;
+        return pushState.devices.map((device) => ({ ...device }));
+      },
+      async subscribe(subscription) {
+        calls.pushSubscribe.push(subscription);
+        if (failures.pushSubscribe) throw failures.pushSubscribe;
+        const device = {
+          id: `push-${pushState.devices.length + 1}`,
+          endpoint: subscription.endpoint,
+          userAgent: 'test',
+          createdAt: ISO,
+          lastSeenAt: ISO,
+        };
+        pushState.devices.push(device);
+        return device;
+      },
+      async unsubscribe(id) {
+        calls.pushUnsubscribe.push(id);
+        if (failures.pushUnsubscribe) throw failures.pushUnsubscribe;
+        pushState.devices = pushState.devices.filter((device) => device.id !== id);
+        return null;
       },
     },
     days: {

@@ -43,4 +43,38 @@ describe('configuration', () => {
     assert.equal(config.nodeEnv, 'production');
     assert.equal(loadConfig({ ...base, REGISTRATION_OPEN: 'true' }).registrationOpen, true);
   });
+
+  it('leaves push disabled without VAPID keys', () => {
+    assert.equal(loadConfig(base).vapid, null);
+  });
+
+  it('reads the VAPID key pair', () => {
+    const vapid = { publicKey: 'pub', privateKey: 'priv', subject: 'mailto:ops@example.com' };
+    const config = loadConfig({
+      ...base,
+      VAPID_PUBLIC_KEY: vapid.publicKey,
+      VAPID_PRIVATE_KEY: vapid.privateKey,
+      VAPID_SUBJECT: vapid.subject,
+    });
+    assert.deepEqual(config.vapid, vapid);
+  });
+
+  it('requires every VAPID variable together', () => {
+    assert.throws(() => loadConfig({ ...base, VAPID_PUBLIC_KEY: 'pub' }), /VAPID/);
+    assert.throws(() => loadConfig({ ...base, VAPID_PUBLIC_KEY: 'pub', VAPID_PRIVATE_KEY: 'priv' }), /VAPID/);
+    assert.throws(
+      () => loadConfig({ ...base, VAPID_PRIVATE_KEY: 'priv', VAPID_SUBJECT: 'mailto:ops@example.com' }),
+      /VAPID/,
+    );
+  });
+
+  it('validates the VAPID subject', () => {
+    const keys = { VAPID_PUBLIC_KEY: 'pub', VAPID_PRIVATE_KEY: 'priv' };
+    assert.throws(() => loadConfig({ ...base, ...keys, VAPID_SUBJECT: 'ops@example.com' }), /VAPID_SUBJECT/);
+    assert.throws(() => loadConfig({ ...base, ...keys, VAPID_SUBJECT: 'http://example.com' }), /VAPID_SUBJECT/);
+    assert.equal(
+      loadConfig({ ...base, ...keys, VAPID_SUBJECT: 'https://example.com/push' }).vapid.subject,
+      'https://example.com/push',
+    );
+  });
 });

@@ -13,6 +13,8 @@ export default defineConfig({
     timezoneId: 'Asia/Saigon',
     colorScheme: 'light',
     reducedMotion: 'reduce',
+    // page.route() mocks must not be shadowed by a controlling service worker.
+    serviceWorkers: 'block',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },

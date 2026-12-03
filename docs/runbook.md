@@ -12,6 +12,8 @@
 | Секреты | `/home/deploy/taskserver/.env.production` (не в git, права 600) |
 | Домен | `habitude.ru` + `www`, DNS у reg.ru (`ns1/ns2.reg.ru`) |
 | TLS | Caddy, автопродление, состояние в volume `taskserver_caddy-data` |
+| Worker | сервис `worker` в prod-compose: тот же образ, `node scripts/reminders.js`, без портов |
+| VAPID | ключи только в `.env.production`; смена ключей обнуляет все push-подписки |
 
 Состояние: прод развёрнут 2026-12-03 на коммите `0687f01` (совпадает с `main`); `app` и `mongo` — healthy, `caddy` — up; первый админ создан, регистрация закрыта.
 
@@ -62,6 +64,27 @@ dc up -d --build
 ```
 
 Данные в volumes (`mongo-data`, `caddy-data`) откат не затрагивает. Если сломалась схема данных — откат кода не поможет, нужен бэкап Mongo.
+
+## Уведомления (Web Push)
+
+Ключи `VAPID_*` лежат только в `.env.production`. Сгенерировать один раз:
+
+```bash
+npx web-push generate-vapid-keys
+```
+
+Менять ключи нельзя без потери всех подписок; хранить в секретах вместе с `API_KEY`.
+
+```bash
+dc ps                                           # app, mongo, caddy, worker
+dc logs worker --tail 50                        # "reminder worker started", "reminder pass complete"
+curl -s https://habitude.ru/api/push/config     # {"data":{"enabled":true,"publicKey":"…"}}
+dc run --rm worker node scripts/reminders.js --once   # один проход вручную
+```
+
+Ручная проверка на iPhone: открыть `https://habitude.ru` в Safari → «Поделиться» → «На экран „Домой“» → запустить с домашнего экрана → Настройки → Уведомления → «Подключить это устройство», включить сводку и выбрать время. Доставка при закрытом PWA зависит от iOS и не гарантируется.
+
+Если worker не отправляет: `dc logs worker --tail 100`; чаще всего не заданы VAPID-ключи (в логах `Push disabled`) или недоступна Mongo.
 
 ## Диагностика
 
@@ -114,7 +137,7 @@ dc logs mongo --tail 50
 - Вход по SSH только по ключу (`PasswordAuthentication no`, для root — `prohibit-password`).
 - Наружу слушаются только 22, 80 и 443; Mongo и app не опубликованы (только Docker-сеть). `ufw` при этом выключен — ограничение держится на публикациях портов в Compose, включить firewall по [plan-release.md](plan-release.md).
 - Регистрация новых пользователей закрыта (`REGISTRATION_OPEN=false`).
-- Секреты лежат только в `.env.production` на сервере и в переменных CI.
+- Секреты лежат только в `.env.production` на сервере и в переменных CI. VAPID private key не логируется и не отдаётся клиенту.
 
 ## Чего пока нет
 

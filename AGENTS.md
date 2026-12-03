@@ -14,7 +14,7 @@
 5. [docs/plan-next.md](docs/plan-next.md) — админ-календарь, покрытие, тестовые билдеры.
 6. [docs/plan-self-profile.md](docs/plan-self-profile.md) — личный профиль `/users/:id`.
 7. [docs/plan-mobile.md](docs/plan-mobile.md) — мобильная адаптация, e2e-геометрия, M7.
-8. [docs/plan-pwa-push.md](docs/plan-pwa-push.md) — backlog: PWA и Web Push для iOS.
+8. [docs/plan-pwa-push.md](docs/plan-pwa-push.md) — PWA и Web Push для iOS (реализовано 2026-12-03; осталось развернуть и проверить на iPhone).
 9. [docs/plan-dashboard.md](docs/plan-dashboard.md) — месячная сетка и дашборд статистики.
 10. [docs/plan-move-task.md](docs/plan-move-task.md) — перенос одного вхождения задания.
 11. [docs/test-audit.md](docs/test-audit.md) — история аудита тестов.
@@ -30,8 +30,8 @@
 - **Качество:** Prettier, ESLint flat config, `node --experimental-test-coverage`.
 - **Инфраструктура:** Docker Compose, Mongo 7.
 
-Не добавляй runtime-зависимости без явной необходимости и согласования.
-Playwright разрешён точечно: только мобильные layout-тесты в `test/e2e` (devDependency); с 2026-11-26 они входят в CI обязательным job, решение 2026-11-25 — [docs/plan-mobile.md](docs/plan-mobile.md). Другие E2E-сценарии и общая E2E-инфраструктура по-прежнему не добавляются без отдельного решения.
+Не добавляй runtime-зависимости без явной необходимости и согласования. `web-push` согласован как production-зависимость 2026-12-03 для PWA-push — [docs/plan-pwa-push.md](docs/plan-pwa-push.md) §0.
+Playwright разрешён точечно в `test/e2e` (devDependency): мобильные layout-тесты и минимальная PWA-проверка (manifest/регистрация service worker); с 2026-11-26 они входят в CI обязательным job, решение 2026-11-25 — [docs/plan-mobile.md](docs/plan-mobile.md), решение по PWA — [docs/plan-pwa-push.md](docs/plan-pwa-push.md) §0. Другие E2E-сценарии и общая E2E-инфраструктура по-прежнему не добавляются без отдельного решения.
 Dev-зависимости для линтинга/тестов допустимы.
 
 ## 3. Команды
@@ -53,6 +53,7 @@ npm run format:check      # Prettier check
 npm run format            # Prettier write
 
 npm run prod:config       # проверить production compose-каркас
+npm run reminders -- --once  # один проход планировщика push-напоминаний (нужны VAPID-ключи)
 npm run db:wipe           # dry-run, ничего не удаляет
 npm run db:wipe -- --yes  # destructive: удаляет пользовательские данные
 ```
@@ -124,6 +125,7 @@ public/
 - Удалённый экземпляр дня — soft-delete tombstone (`status: 'deleted'`). **Нельзя** ставить на него TTL: материализация воскресит задачу. Tombstones очищаются только при остановке серии (`purgeDeleted`).
 - `GET`-эндпоинты статистики **не должны писать в БД**. Недельные цели считаются по существующим `week_instances`.
 - `task_events` имеют TTL 180 дней.
+- Push: `push_subscriptions` — одна запись на endpoint (уникальный индекс), до 10 устройств на пользователя; `push_reminders` — дедуп `userId+date+type` и TTL 45 дней.
 
 ## 7. API и безопасность
 
@@ -134,7 +136,7 @@ public/
 - Пароли — scrypt; сравнение timing-safe; rate limit логина и смены пароля.
 - Сервисный ключ — доверенный; на day-эндпоинтах обязан передать `userId`.
 - Админ видит чужие дни только read-only; пользователь — только свои.
-- Не логируй пароли/токены. Не коммить `.env` и реальные секреты.
+- Не логируй пароли/токены, а также endpoint/ключи push-подписок. Не коммить `.env` и реальные секреты.
 
 ## 8. UI-правила
 
@@ -190,5 +192,5 @@ public/
 - Один админ; нет удаления пользователей; нет сброса пароля.
 - Rate limit логина/пароля — в памяти процесса.
 - Manifest маршрутов и отдельная tombstone-коллекция признаны избыточными.
-- Playwright разрешён только для мобильных layout-тестов (`test/e2e`); остальные E2E-сценарии не входят.
+- Playwright разрешён для мобильных layout-тестов и минимальной PWA-проверки (`test/e2e`); остальные E2E-сценарии не входят. Браузеры в тестах блокируют service worker (`serviceWorkers: 'block'`), кроме `pwa.spec.js`.
 - Soft-deleted tombstones очищаются при остановке серии; глобального cleanup нет.

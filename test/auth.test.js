@@ -326,6 +326,100 @@ describe('user time zone', { skip: skipReason }, () => {
   });
 });
 
+describe('notification settings', { skip: skipReason }, () => {
+  beforeEach(async () => {
+    await server.reset();
+  });
+
+  it('returns disabled settings with a 09:00 default for new accounts', async () => {
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({ username: 'alice', password: 'correct horse' })
+      .expect(201);
+
+    assert.deepEqual(res.body.data.user.notifications, { enabled: false, summaryTime: '09:00' });
+  });
+
+  it('returns the defaults for accounts created before push existed', async () => {
+    await server.createUser('legacy');
+    const agent = await server.loginAs('legacy');
+
+    const me = await agent.get('/api/auth/me').expect(200);
+    assert.deepEqual(me.body.data.user.notifications, { enabled: false, summaryTime: '09:00' });
+  });
+
+  it('updates notification settings through the profile endpoint', async () => {
+    await server.createUser('alice');
+    const agent = await server.loginAs('alice');
+
+    const updated = await agent
+      .patch('/api/auth/me')
+      .send({ notifications: { enabled: true, summaryTime: '08:15' } })
+      .expect(200);
+    assert.deepEqual(updated.body.data.user.notifications, { enabled: true, summaryTime: '08:15' });
+
+    const stored = await server.users.findByUsername('alice');
+    assert.deepEqual(stored.notifications, { enabled: true, summaryTime: '08:15' });
+
+    const me = await agent.get('/api/auth/me').expect(200);
+    assert.deepEqual(me.body.data.user.notifications, { enabled: true, summaryTime: '08:15' });
+  });
+
+  it('keeps the current summary time when only enabled changes', async () => {
+    await server.createUser('alice');
+    const agent = await server.loginAs('alice');
+
+    await agent
+      .patch('/api/auth/me')
+      .send({ notifications: { enabled: true, summaryTime: '07:30' } })
+      .expect(200);
+    const updated = await agent
+      .patch('/api/auth/me')
+      .send({ notifications: { enabled: false } })
+      .expect(200);
+
+    assert.deepEqual(updated.body.data.user.notifications, { enabled: false, summaryTime: '07:30' });
+  });
+
+  it('updates time zone and notifications together', async () => {
+    await server.createUser('alice');
+    const agent = await server.loginAs('alice');
+
+    const updated = await agent
+      .patch('/api/auth/me')
+      .send({ timezone: 'Asia/Saigon', notifications: { enabled: true, summaryTime: '18:45' } })
+      .expect(200);
+
+    assert.equal(updated.body.data.user.timezone, 'Asia/Saigon');
+    assert.deepEqual(updated.body.data.user.notifications, { enabled: true, summaryTime: '18:45' });
+  });
+
+  it('rejects malformed notification settings', async () => {
+    await server.createUser('alice');
+    const agent = await server.loginAs('alice');
+
+    for (const notifications of [
+      'enabled',
+      null,
+      {},
+      { enabled: 'yes' },
+      { enabled: true, summaryTime: '9:00' },
+      { enabled: true, summaryTime: '24:00' },
+    ]) {
+      const res = await agent.patch('/api/auth/me').send({ notifications }).expect(400);
+      assert.equal(res.body.error.code, 'validation_error', JSON.stringify(notifications));
+      assert.ok(res.body.error.details.some((detail) => detail.field.startsWith('notifications')));
+    }
+  });
+
+  it('requires a session to change notification settings', async () => {
+    await request(app)
+      .patch('/api/auth/me')
+      .send({ notifications: { enabled: true, summaryTime: '09:00' } })
+      .expect(401);
+  });
+});
+
 after(() => server.close());
 
 describe('password change rate limit', { skip: skipReason }, () => {

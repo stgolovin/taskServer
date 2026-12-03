@@ -58,6 +58,7 @@ export function mountApp({
     store,
     handleUnauthorized,
     section: sections.profile,
+    win,
   });
   const selfScreen = createSelfScreen({
     doc,
@@ -155,6 +156,13 @@ export function mountApp({
     }
   }
 
+  function registerServiceWorker() {
+    if (!('serviceWorker' in win.navigator)) return;
+    win.navigator.serviceWorker.register('/sw.js').catch(() => {
+      // PWA is an enhancement: a failed registration must not break the app.
+    });
+  }
+
   store.subscribe((state) => {
     nav.update(state.auth);
     dayScreen.render(state.day);
@@ -163,6 +171,7 @@ export function mountApp({
   });
 
   void renderRoute(matchRoute(win.location.pathname));
+  registerServiceWorker();
 
   return { store, router, navigate: (path, options) => router.navigate(path, options) };
 }
