@@ -1,5 +1,6 @@
 import { renderAdminList, renderAdminUser } from '../lib/admin-view.js';
 import { addDays, isValidDate, startOfWeek, todayIn } from '../lib/dates.js';
+import { enhancePasswordFields } from '../lib/password-field.js';
 import { isUnauthorized, toUiError } from '../lib/ui-error.js';
 
 export function createAdminScreen({ doc, client, dispatch, store, handleUnauthorized, section, getRoute, now, win }) {
@@ -23,11 +24,13 @@ export function createAdminScreen({ doc, client, dispatch, store, handleUnauthor
             calendarLoading: admin.calendarLoading,
           }),
         );
+        enhancePasswordFields(content);
       }
       return;
     }
 
     content.replaceChildren(renderAdminList(doc, admin));
+    enhancePasswordFields(content);
   }
 
   async function loadUsers() {

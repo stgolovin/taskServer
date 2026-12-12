@@ -14,7 +14,7 @@
 5. [docs/plan-next.md](docs/plan-next.md) — админ-календарь, покрытие, тестовые билдеры.
 6. [docs/plan-self-profile.md](docs/plan-self-profile.md) — личный профиль `/users/:id`.
 7. [docs/plan-mobile.md](docs/plan-mobile.md) — мобильная адаптация, e2e-геометрия, M7.
-8. [docs/plan-pwa-push.md](docs/plan-pwa-push.md) — PWA и Web Push для iOS (реализовано 2026-12-03; осталось развернуть и проверить на iPhone).
+8. [docs/plan-pwa-push.md](docs/plan-pwa-push.md) — PWA и Web Push для iOS (реализовано 2026-12-03; доставка проверена на iPhone и Apple Watch 2026-12-12).
 9. [docs/plan-dashboard.md](docs/plan-dashboard.md) — месячная сетка и дашборд статистики.
 10. [docs/plan-move-task.md](docs/plan-move-task.md) — перенос одного вхождения задания.
 11. [docs/test-audit.md](docs/test-audit.md) — история аудита тестов.

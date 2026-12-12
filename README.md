@@ -80,9 +80,10 @@ Behaviour:
 - **Editing** — today and yesterday are editable until the end of today (user's time zone); older days are read-only. Yesterday also allows skip/unskip. Future days can be planned but not marked before they arrive. Deleting is available for today and future days only.
 - **Profile** — `/users/:id` shows your role, time zone, registration date, statistics (day, streaks, weekly goals), a 12-week activity heatmap, a 30-day closed-task chart and weekly-goal history. Only your own id is accessible; other ids redirect to your profile.
 - **Settings** — `/profile` changes password, time zone and notifications: the daily push summary time, connecting this device and an iOS home-screen hint. Changing the zone affects future day boundaries only; past days keep their calendar dates.
+- **Password visibility** — every password field has an eye toggle that reveals or hides what is typed; `aria-label`, `title` and `aria-pressed` reflect the current state.
 - **Admin calendar** — the user card has a read-only week strip, day list and weekly goals; `?date=YYYY-MM-DD` keeps the selected day in the URL.
 - **Mobile** — 320–430 px: 44 px tap targets, 16 px form fields, two-row week strip, admin cards instead of the table; layout checks live in `test/e2e`.
-- **PWA / push** — the app is installable on iOS 16.4+ (`manifest`, icons, service worker). In `/profile` the user can subscribe this device and pick a daily summary time; the worker sends one neutral reminder per local day.
+- **PWA / push** — the app is installable on iOS 16.4+ (`manifest`, icons, service worker). In `/profile` the user can subscribe this device and pick a daily summary time; the worker sends one neutral reminder per local day. Delivery is verified on a real iPhone and Apple Watch (2026-12-12), while still best-effort and OS-dependent.
 
 Every user has a personal dashboard at `/users/:id` (own id only); admin pages remain the read-only calendar view.
 
@@ -255,7 +256,7 @@ Instances are created lazily when a day, week or range is requested (`$setOnInse
 - **Rate limiting** — 10 failed logins per 15 minutes per IP+username and 10 wrong current passwords per user (in-memory).
 - **Authorization** — `src/policy.js` covers the admin surface; day/series ownership is enforced in services. The service key is a trusted credential documented as such.
 
-**Known limitations:** no password reset; exactly one admin; the personal profile has no calendar or trend charts yet (planned); push reminders are a single daily summary (no per-task reminder time); iOS delivery is best-effort and verified manually; the service worker deliberately does not cache the shell for offline use.
+**Known limitations:** no password reset; exactly one admin; the personal profile has no calendar (statistics, heatmap and trend chart only); push reminders are a single daily summary (no per-task reminder time); iOS delivery is best-effort (OS-dependent) but verified on a real iPhone and Apple Watch; the service worker deliberately does not cache the shell for offline use.
 
 ## Tests
 
@@ -270,7 +271,7 @@ npm run format:check    # Prettier
 
 First mobile run: `npx playwright install --with-deps chromium webkit`. Manual visual review: `VISUAL=1 npx playwright test test/e2e/visual.spec.js`.
 
-**394 node-теста** и отдельная мобильная e2e-матрица:
+**402 node-теста** и отдельная мобильная e2e-матрица:
 
 - `test/auth.test.js` — registration, login, rate limit (login and password change), sessions, passwords, time zone, notification settings (32).
 - `test/me.test.js` — self profile and statistics, session-only access, no foreign data.
@@ -279,16 +280,16 @@ First mobile run: `npx playwright install --with-deps chromium webkit`. Manual v
 - `test/push.test.js` — push subscriptions API: VAPID config, ownership, validation, device cap, idempotent re-subscribe, cleanup.
 - `test/reminders.test.js` — daily reminder selection: local time zone, summary time, de-duplication, empty days, expired devices, retry cap.
 - `test/unit/{time,recurrence}.test.js` — calendar math, ISO weeks, time zones, all recurrence rules and validation (35).
-- `test/unit/{notifications,push-sender,push-client}.test.js` — notification settings, web-push failure classification, browser push helpers.
+- `test/unit/{notifications,push-sender,push-client,password-field}.test.js` — notification settings, web-push failure classification, browser push helpers, password visibility toggle.
 - `test/unit/dst.test.js` — DST transitions and half/quarter-hour zones.
 - `test/unit/config.test.js` — env validation and defaults (including VAPID combinations).
 - `test/unit/repo-bulk.test.js` — duplicate-key and non-duplicate bulk upsert paths.
 - `test/unit/profile.test.js`, `test/unit/auth-service.test.js` — profile envelopes and auth error propagation.
 - `test/unit/date-parity.test.js` — one contract for client and server date helpers.
 - `test/unit/{passwords,tokens,credentials,sessions,policy,stats,cookies,rateLimit,api,state,router}.test.js` — pure logic, reducers, client, router.
-- `test/integration/ui.test.js` — real `index.html` in jsdom: login/registration with TZ, week strip, counters, collapsible create form, yesterday editing, read-only days, weekly goals, profile/password, notifications UI, admin calendar, weekly metrics, deletion scope, self profile and settings (77).
+- `test/integration/ui.test.js` — real `index.html` in jsdom: login/registration with TZ, week strip, counters, collapsible create form, yesterday editing, read-only days, weekly goals, profile/password (including password visibility toggles), notifications UI, admin calendar, weekly metrics, deletion scope, self profile and settings (80).
 - `test/static.test.js`, `test/db-wipe.test.js`, `test/errors.test.js`, `test/db-availability.test.js` — hosting, PWA assets, SPA fallbacks, wipe, 500/413 envelopes, Mongo preflight.
-- `test/e2e/*.spec.js` — Playwright: no horizontal scroll at 320/390/430, form fields 16 px, tap targets 44 px, two-row week strip, admin cards/table breakpoint, M7, desktop hover, PWA manifest/service-worker registration; API is stubbed with `page.route`, Mongo not needed (96 passed / 42 skipped by project matrix).
+- `test/e2e/*.spec.js` — Playwright: no horizontal scroll at 320/390/430, form fields 16 px, tap targets 44 px, password visibility toggle, two-row week strip, admin cards/table breakpoint, M7, desktop hover, PWA manifest/service-worker registration; API is stubbed with `page.route`, Mongo not needed (98 passed / 43 skipped by project matrix).
 
 ## Project layout
 
@@ -362,9 +363,9 @@ Back up first if the data matters: `docker compose exec mongo mongodump --db tas
 
 ## Планы для улучшения
 
-**Выполнено:** [plan-calendar](docs/plan-calendar.md) — дни/recurrence/TZ; [plan-users](docs/plan-users.md) — аккаунты и изоляция; [plan-edits](docs/plan-edits.md) — вчерашний день, недельная статистика, формы; [plan-next](docs/plan-next.md) — админ-календарь, тесты, покрытие, билдеры; [plan-self-profile](docs/plan-self-profile.md) — личный профиль `/users/:id`; [plan-code-health](docs/plan-code-health.md) — этапы 0–6; [plan-mobile](docs/plan-mobile.md) — мобильная адаптация и Playwright-геометрия; [plan-dashboard](docs/plan-dashboard.md) — месячная сетка и дашборд статистики; [plan-move-task](docs/plan-move-task.md) — перенос задания на другой день; [plan-pwa-push](docs/plan-pwa-push.md) — PWA и Web Push для iOS (2026-12-03; осталось развернуть и проверить на iPhone).
+**Выполнено:** [plan-calendar](docs/plan-calendar.md) — дни/recurrence/TZ; [plan-users](docs/plan-users.md) — аккаунты и изоляция; [plan-edits](docs/plan-edits.md) — вчерашний день, недельная статистика, формы; [plan-next](docs/plan-next.md) — админ-календарь, тесты, покрытие, билдеры; [plan-self-profile](docs/plan-self-profile.md) — личный профиль `/users/:id`; [plan-code-health](docs/plan-code-health.md) — этапы 0–6; [plan-mobile](docs/plan-mobile.md) — мобильная адаптация и Playwright-геометрия; [plan-dashboard](docs/plan-dashboard.md) — месячная сетка и дашборд статистики; [plan-move-task](docs/plan-move-task.md) — перенос задания на другой день; [plan-pwa-push](docs/plan-pwa-push.md) — PWA и Web Push для iOS (2026-12-03; проверено на iPhone и Apple Watch 2026-12-12).
 
-**Открыто:** [plan-release](docs/plan-release.md) — эксплуатация (бэкап, мониторинг, firewall); ручной прогон на реальных iPhone/Android.
+**Открыто:** [plan-release](docs/plan-release.md) — эксплуатация (бэкап, мониторинг, firewall); ручной прогон на реальном Android.
 
 Правила для агентов и разработчиков: [AGENTS.md](AGENTS.md).
 

@@ -52,9 +52,11 @@ test('auth and profile buttons are 44px on mobile', async ({ page }) => {
   await expectTapTarget(page.locator('#auth-form .btn'));
   await expectTapTarget(page.locator('#auth-username'));
   await expectTapTarget(page.locator('#auth-password'));
+  await expectTapTarget(page.locator('#auth-form .password-toggle'));
 
   await openProfile(page);
   await expectTapTarget(page.locator('#password-form .btn'));
   await expectTapTarget(page.locator('#timezone-form .btn'));
+  await expectTapTarget(page.locator('#password-form .password-toggle').first());
   await expectNoHorizontalOverflow(page);
 });

@@ -63,8 +63,8 @@ test('mobile create-user form has visible labels', async ({ page }) => {
   await expect(page.locator('.create-user label[for="create-user-password"]')).toBeVisible();
   const form = page.locator('#create-user');
   await expect(form.getByLabel('Новый пользователь')).toBeVisible();
-  await expect(form.getByLabel('Пароль')).toBeVisible();
+  await expect(form.getByLabel('Пароль', { exact: true })).toBeVisible();
   await expectTapTarget(form.getByLabel('Новый пользователь'));
-  await expectTapTarget(form.getByLabel('Пароль'));
+  await expectTapTarget(form.getByLabel('Пароль', { exact: true }));
   await expectTapTarget(page.locator('.user-card-name').first());
 });

@@ -1,4 +1,5 @@
 import { el } from '../lib/dom.js';
+import { enhancePasswordFields } from '../lib/password-field.js';
 import { currentSubscription, isIos, isStandalone, pushSupport, urlBase64ToUint8Array } from '../lib/push.js';
 import { isUnauthorized, toUiError } from '../lib/ui-error.js';
 
@@ -45,6 +46,8 @@ export function createProfileScreen({
     permission: 'default',
     iosSafari: false,
   };
+
+  enhancePasswordFields(doc.getElementById('password-form'));
 
   function populateTimezones(selected) {
     const zones =

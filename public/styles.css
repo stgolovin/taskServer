@@ -470,6 +470,42 @@ input[type='password']:focus-visible {
   width: 100%;
 }
 
+/* Password fields keep the underline and get an in-field reveal toggle. */
+.password-field {
+  position: relative;
+  width: 100%;
+}
+
+.password-field input {
+  padding-right: 2.9rem;
+}
+
+.password-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 2.9rem;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  transition: color var(--ease);
+}
+
+.password-toggle:hover {
+  color: var(--ink);
+}
+
+.password-toggle:focus-visible {
+  outline: 1px solid var(--seal);
+  outline-offset: -6px;
+  border-radius: 1px;
+}
+
 .field-label {
   margin-top: 0.7rem;
   font-size: 0.66rem;

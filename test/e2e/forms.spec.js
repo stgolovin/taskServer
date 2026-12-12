@@ -34,6 +34,21 @@ test('profile time zone select is at least 16px', async ({ page }) => {
   await expectTapTarget(page.locator('#timezone'));
 });
 
+test('password fields fill the settings form width on mobile', async ({ page }) => {
+  test.skip(test.info().project.name === DESKTOP, 'mobile requirement');
+  await openProfile(page);
+
+  const form = await page.locator('#password-form').boundingBox();
+  expect(form).not.toBeNull();
+  for (const id of ['current-password', 'new-password']) {
+    const box = await page.locator(`#${id}`).boundingBox();
+    expect(box).not.toBeNull();
+    expect(Math.abs(box.x - form.x), `${id} starts at form edge`).toBeLessThanOrEqual(1);
+    expect(Math.abs(box.width - form.width), `${id} fills form width`).toBeLessThanOrEqual(1);
+  }
+  await expectNoHorizontalOverflow(page);
+});
+
 test('mobile form labels are at least 12px', async ({ page }) => {
   test.skip(test.info().project.name === DESKTOP, 'mobile requirement');
   await openAddForm(page);

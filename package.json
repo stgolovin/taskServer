@@ -2,7 +2,7 @@
   "name": "task-server",
   "version": "1.0.0",
   "private": true,
-  "description": "Simple MongoDB-backed task management API",
+  "description": "Calendar-based task manager with accounts, recurring tasks, per-user time zones and an installable PWA UI",
   "type": "module",
   "engines": {
     "node": ">=22"

@@ -137,6 +137,23 @@ describe('auth screens', () => {
     assert.deepEqual(api.calls.register, [['newbie', 'correct horse', 'Asia/Saigon']]);
     assert.equal(window.location.pathname, '/');
   });
+
+  it('reveals the login password with the eye toggle', async () => {
+    const api = createFakeApi({ user: null });
+    const { doc } = await mount({ api, url: 'http://localhost/login' });
+
+    const input = doc.getElementById('auth-password');
+    const toggle = doc.querySelector('#auth-form .password-toggle');
+    assert.ok(toggle, 'login form must have a password toggle');
+    assert.equal(input.type, 'password');
+
+    toggle.click();
+    assert.equal(input.type, 'text');
+    assert.equal(toggle.getAttribute('aria-label'), 'Скрыть пароль');
+
+    toggle.click();
+    assert.equal(input.type, 'password');
+  });
 });
 
 describe('day screen', () => {
@@ -702,6 +719,19 @@ describe('profile', () => {
     assert.match(doc.getElementById('timezone-status').textContent, /сохранён/);
   });
 
+  it('adds a visibility toggle to every password field in settings', async () => {
+    const api = createFakeApi();
+    const { doc } = await openProfile({ api });
+
+    const toggles = doc.getElementById('password-form').querySelectorAll('.password-toggle');
+    assert.equal(toggles.length, 2);
+
+    toggles[0].click();
+    assert.equal(doc.getElementById('current-password').type, 'text');
+    toggles[1].click();
+    assert.equal(doc.getElementById('new-password').type, 'text');
+  });
+
   it('reports browsers without push support', async () => {
     const api = createFakeApi();
     const { doc } = await openProfile({ api });
@@ -1213,6 +1243,21 @@ describe('stage A regressions', () => {
 
     assert.deepEqual(api.calls.adminCreate, [['carol', 'correct horse']]);
     assert.match(doc.getElementById('admin-status').textContent, /создан/);
+  });
+
+  it('adds a visibility toggle to the create-user password field', async () => {
+    const api = createFakeApi({ user: adminUser, adminUsers: adminList });
+    const { doc, app } = await mount({ api });
+
+    await app.navigate('/admin');
+    await settle();
+
+    const input = doc.getElementById('create-user-password');
+    const toggle = input.closest('.password-field')?.querySelector('.password-toggle');
+    assert.ok(toggle, 'create-user form must have a password toggle');
+
+    toggle.click();
+    assert.equal(input.type, 'text');
   });
 
   it('disables and enables a user from the card', async () => {

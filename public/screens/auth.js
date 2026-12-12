@@ -1,10 +1,12 @@
 import { renderAuth } from '../lib/auth-view.js';
+import { enhancePasswordFields } from '../lib/password-field.js';
 import { toUiError } from '../lib/ui-error.js';
 
 export function createAuthScreen({ doc, client, dispatch, router, section }) {
   function show(mode) {
     section.hidden = false;
     section.replaceChildren(renderAuth(doc, mode));
+    enhancePasswordFields(section);
     doc.getElementById('auth-username')?.focus();
   }
 
