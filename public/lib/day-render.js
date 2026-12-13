@@ -1,5 +1,6 @@
 import { addDays, formatDay, formatWeekday } from './dates.js';
 import { el } from './dom.js';
+import { normalizeReminderInput } from './reminder-time.js';
 
 export function capitalizeDay(date) {
   const label = formatDay(date);
@@ -190,6 +191,19 @@ function editButton(doc) {
 }
 
 function editForm(doc, task, { error = null } = {}) {
+  const reminder = el(doc, 'input', {
+    name: 'reminder',
+    type: 'text',
+    inputmode: 'numeric',
+    maxlength: '5',
+    autocomplete: 'off',
+    placeholder: 'ЧЧ:ММ',
+    title: 'Пусто — без напоминания',
+    'aria-label': 'Время напоминания (ЧЧ:ММ, пусто — без напоминания)',
+    value: task.reminderTime ?? '',
+  });
+  normalizeReminderInput(reminder);
+
   const form = el(
     doc,
     'form',
@@ -221,18 +235,52 @@ function editForm(doc, task, { error = null } = {}) {
         value: String(task.targetCount),
       }),
     ),
+    el(doc, 'label', { class: 'form-field' }, 'Напомнить в', reminder),
     el(
       doc,
-      'label',
-      { class: 'form-field' },
-      'Напомнить в',
-      el(doc, 'input', { name: 'reminder', type: 'time', value: task.reminderTime ?? '' }),
+      'div',
+      { class: 'edit-form-actions' },
+      el(doc, 'button', { type: 'submit', class: 'action', text: 'Сохранить' }),
+      el(doc, 'button', { type: 'button', class: 'action', 'data-action': 'cancel-edit', text: 'Отмена' }),
     ),
-    el(doc, 'button', { type: 'submit', class: 'action', text: 'Сохранить' }),
-    el(doc, 'button', { type: 'button', class: 'action', 'data-action': 'cancel-edit', text: 'Отмена' }),
   );
   if (error) form.append(el(doc, 'p', { class: 'form-error', role: 'alert', text: error }));
   return form;
+}
+
+/** A quiet clock marker next to the title: the task has an active reminder. */
+function reminderBadge(doc, time) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = doc.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+
+  const circle = doc.createElementNS(NS, 'circle');
+  circle.setAttribute('cx', '8');
+  circle.setAttribute('cy', '8');
+  circle.setAttribute('r', '5.2');
+  circle.setAttribute('fill', 'none');
+  circle.setAttribute('stroke', 'currentColor');
+  circle.setAttribute('stroke-width', '1.1');
+
+  const hands = doc.createElementNS(NS, 'path');
+  hands.setAttribute('d', 'M8 5.2V8l2 1.2');
+  hands.setAttribute('fill', 'none');
+  hands.setAttribute('stroke', 'currentColor');
+  hands.setAttribute('stroke-width', '1.1');
+  hands.setAttribute('stroke-linecap', 'round');
+  hands.setAttribute('stroke-linejoin', 'round');
+
+  svg.append(circle, hands);
+
+  return el(
+    doc,
+    'span',
+    { class: 'task-reminder', title: `Напоминание в ${time}`, 'aria-label': `Напоминание в ${time}` },
+    svg,
+    el(doc, 'span', { text: time }),
+  );
 }
 
 function moveForm(doc, task, { today, error = null }) {
@@ -281,7 +329,9 @@ export function renderTaskRow(
   });
 
   item.append(controlFor(doc, task, editable));
-  item.append(el(doc, 'span', { class: 'title', text: task.title }));
+  const title = el(doc, 'span', { class: 'title', text: task.title });
+  if (task.reminderTime) title.append(reminderBadge(doc, task.reminderTime));
+  item.append(title);
 
   if (editingTaskId === task.id) {
     item.append(editForm(doc, task, { error: editError }));

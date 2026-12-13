@@ -334,6 +334,7 @@ export function createFakeApi({
           progress: 0,
           targetCount: body.targetCount ?? 1,
           status: 'open',
+          reminderTime: body.reminderTime ?? null,
           completedAt: null,
         });
         recompute(state.day);

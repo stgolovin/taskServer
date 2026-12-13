@@ -1,6 +1,7 @@
 import { capitalizeDay, dayStateText, renderTaskRow, renderWeekStrip, renderWeeklyGoalRow } from './day-render.js';
 import { renderMonthPanel } from './month-view.js';
 import { el } from './dom.js';
+import { normalizeReminderInput, parseReminderTime } from './reminder-time.js';
 
 const REPEAT_OPTIONS = [
   ['once', 'один раз'],
@@ -132,9 +133,14 @@ export function createDayView(doc, handlers = {}) {
     });
     const reminder = el(doc, 'input', {
       id: 'add-reminder',
-      type: 'time',
-      'aria-label': 'Время напоминания',
+      type: 'text',
+      inputmode: 'numeric',
+      maxlength: '5',
+      autocomplete: 'off',
+      placeholder: 'ЧЧ:ММ',
+      'aria-label': 'Время напоминания (ЧЧ:ММ, пусто — без напоминания)',
     });
+    normalizeReminderInput(reminder);
 
     const weekdayField = el(
       doc,
@@ -207,6 +213,13 @@ export function createDayView(doc, handlers = {}) {
 
     formEl.addEventListener('submit', (event) => {
       event.preventDefault();
+      const parsedReminder = parseReminderTime(reminder.value);
+      if (!parsedReminder.ok) {
+        formError.textContent = 'Время в формате ЧЧ:ММ';
+        formError.hidden = false;
+        return;
+      }
+
       const body = {
         title: titleInput.value,
         targetCount: Number(target.value) || 1,
@@ -214,7 +227,7 @@ export function createDayView(doc, handlers = {}) {
       };
       if (repeat.value === 'weekly') body.recurrence.weekday = Number(weekday.value);
       if (repeat.value === 'every_n_days') body.recurrence.intervalDays = Number(interval.value);
-      if (reminder.value) body.reminderTime = reminder.value;
+      if (parsedReminder.value) body.reminderTime = parsedReminder.value;
       if (endDate.value) body.recurrence.endDate = endDate.value;
       if (endCount.value) body.recurrence.maxOccurrences = Number(endCount.value);
       handlers.onAdd?.(date, body);
@@ -473,10 +486,19 @@ export function createDayView(doc, handlers = {}) {
         return;
       }
       const targetCount = Number(editForm.querySelector('[name=target]')?.value) || 1;
-      const reminderTime = editForm.querySelector('[name=reminder]')?.value || null;
+      const parsedReminder = parseReminderTime(editForm.querySelector('[name=reminder]')?.value);
+      if (!parsedReminder.ok) {
+        editError = 'Время в формате ЧЧ:ММ';
+        render(lastState);
+        return;
+      }
       editingTaskId = null;
       editError = null;
-      handlers.onEditSeries?.(editForm.dataset.seriesId, { title, targetCount, reminderTime });
+      handlers.onEditSeries?.(editForm.dataset.seriesId, {
+        title,
+        targetCount,
+        reminderTime: parsedReminder.value,
+      });
       return;
     }
 

@@ -72,13 +72,13 @@ Behaviour:
 - **Month panel** — a centered chevron button switches between week and month (down to expand, up to collapse). Month replaces the week strip; arrows change month, one «Сегодня» stays in the active calendar, and selecting a day returns to the week view.
 - **Day list** — tasks for the day. A single-completion task is a circle checkbox; a completed one gets a checkmark. A counter task shows `− 1/2 +`; reaching the target closes it, `−` reopens it.
 - **Skip** — the `→` icon marks the instance skipped; it no longer blocks the day from closing. On today/yesterday «Вернуть» removes the skip.
-- **Create** — the add form is collapsed by default behind «Добавить задание»; title, target (1–10), repetition (once / daily / weekly / every N days / weekly goal), optional end date or number of repetitions, and an optional «Напомнить в» time.
-- **Per-task reminders** — a series can carry a local reminder time. The worker materialises the user's day and sends one push per still-open task at that time (a closed or skipped occurrence is never reminded). The daily summary remains a separate setting.
+- **Create** — the add form is collapsed by default behind «Добавить задание»; title, target (1–10), repetition (once / daily / weekly / every N days / weekly goal), optional end date or number of repetitions, and an optional «Напомнить в» time (`HH:MM`, empty = no reminder).
+- **Per-task reminders** — a series can carry a local reminder time. The worker materialises the user's day and sends one push per still-open task at that time (a closed or skipped occurrence is never reminded). The task row shows a small clock + time while the reminder is active. The daily summary remains a separate setting.
 - **Weekly goals** — «раз в неделю» lives in its own block and does not affect the day's closure.
 - **Day completed** — when every task is actually done, a hanko-style «день закрыт» seal stamps briefly over the page; skipped tasks do not trigger it.
 - **Deleting tasks** — `×` on today or a future day asks whether to delete only that occurrence or the whole series from that date. Works for open, closed and skipped tasks; past days stay read-only.
 - **Moving tasks** — open tasks on today/future days have a `↗` action. It opens an inline date field; only another today/future date is allowed. Moves one occurrence, not the series; the old day keeps a tombstone for recurring tasks.
-- **Editing** — today and yesterday are editable until the end of today (user's time zone); older days are read-only. Yesterday also allows skip/unskip. Future days can be planned but not marked before they arrive. Deleting is available for today and future days only. The `✎` action opens an inline series editor (title, target, reminder time): open today/future occurrences follow the edit, closed and past ones keep their snapshots.
+- **Editing** — today and yesterday are editable until the end of today (user's time zone); older days are read-only. Yesterday also allows skip/unskip. Future days can be planned but not marked before they arrive. Deleting is available for today and future days only. The `✎` action opens an inline series editor (title, target, reminder time): open today/future occurrences follow the edit, closed and past ones keep their snapshots. The reminder time field accepts `H:MM`/`HH:MM` and is normalised; leaving it empty and saving turns the reminder off.
 - **Profile** — `/users/:id` shows your role, time zone, registration date, statistics (day, streaks, weekly goals), a 12-week activity heatmap, a 30-day closed-task chart and weekly-goal history. Only your own id is accessible; other ids redirect to your profile.
 - **Settings** — `/profile` changes password, time zone and notifications: the daily push summary time, connecting this device and an iOS home-screen hint. Changing the zone affects future day boundaries only; past days keep their calendar dates.
 - **Password visibility** — every password field has an eye toggle that reveals or hides what is typed; `aria-label`, `title` and `aria-pressed` reflect the current state.
@@ -275,7 +275,7 @@ npm run format:check    # Prettier
 
 First mobile run: `npx playwright install --with-deps chromium webkit`. Manual visual review: `VISUAL=1 npx playwright test test/e2e/visual.spec.js`.
 
-**413 node-тестов** и отдельная мобильная e2e-матрица:
+**419 node-тестов** и отдельная мобильная e2e-матрица:
 
 - `test/auth.test.js` — registration, login, rate limit (login and password change), sessions, passwords, time zone, notification settings (32).
 - `test/me.test.js` — self profile and statistics, session-only access, no foreign data.
@@ -284,14 +284,14 @@ First mobile run: `npx playwright install --with-deps chromium webkit`. Manual v
 - `test/push.test.js` — push subscriptions API: VAPID config, ownership, validation, device cap, idempotent re-subscribe, cleanup.
 - `test/reminders.test.js` — reminder selection: daily summary and per-task reminders, local time zone, summary/task time, materialisation, de-duplication, empty/closed tasks, expired devices, retry cap.
 - `test/unit/{time,recurrence}.test.js` — calendar math, ISO weeks, time zones, all recurrence rules, reminder-time validation (36).
-- `test/unit/{notifications,push-sender,push-client,password-field}.test.js` — notification settings, web-push failure classification, browser push helpers, password visibility toggle.
+- `test/unit/{notifications,push-sender,push-client,password-field,reminder-time}.test.js` — notification settings, web-push failure classification, browser push helpers, password visibility toggle, reminder-time parsing/normalisation.
 - `test/unit/dst.test.js` — DST transitions and half/quarter-hour zones.
 - `test/unit/config.test.js` — env validation and defaults (including VAPID combinations).
 - `test/unit/repo-bulk.test.js` — duplicate-key and non-duplicate bulk upsert paths.
 - `test/unit/profile.test.js`, `test/unit/auth-service.test.js` — profile envelopes and auth error propagation.
 - `test/unit/date-parity.test.js` — one contract for client and server date helpers.
 - `test/unit/{passwords,tokens,credentials,sessions,policy,stats,cookies,rateLimit,api,state,router}.test.js` — pure logic, reducers, client, router.
-- `test/integration/ui.test.js` — real `index.html` in jsdom: login/registration with TZ, week strip, counters, collapsible create form with reminder time, inline series editor, yesterday editing, read-only days, weekly goals, profile/password (including password visibility toggles), notifications UI, admin calendar, weekly metrics, deletion scope, self profile and settings (84).
+- `test/integration/ui.test.js` — real `index.html` in jsdom: login/registration with TZ, week strip, counters, collapsible create form with normalised reminder time, inline series editor and reminder badge, yesterday editing, read-only days, weekly goals, profile/password (including password visibility toggles), notifications UI, admin calendar, weekly metrics, deletion scope, self profile and settings (87).
 - `test/static.test.js`, `test/db-wipe.test.js`, `test/errors.test.js`, `test/db-availability.test.js` — hosting, PWA assets, SPA fallbacks, wipe, 500/413 envelopes, Mongo preflight.
 - `test/e2e/*.spec.js` — Playwright: no horizontal scroll at 320/390/430, form fields 16 px, tap targets 44 px, password visibility toggle, two-row week strip, admin cards/table breakpoint, M7, desktop hover, PWA manifest/service-worker registration; API is stubbed with `page.route`, Mongo not needed (98 passed / 43 skipped by project matrix).
 
@@ -371,7 +371,7 @@ Back up first if the data matters: `docker compose exec mongo mongodump --db tas
 
 **Открыто:** [plan-release](docs/plan-release.md) — эксплуатация (бэкап, мониторинг, firewall); ручной прогон на реальном Android.
 
-**Запланировано:** [plan-habits](docs/plan-habits.md) — напоминания по каждому заданию, гибкие расписания (несколько дней недели, раз в месяц), статистика и стрики по заданиям, группы/время дня, быстрые победы (заметки, шаблоны, вехи).
+**Запланировано:** [plan-habits](docs/plan-habits.md) — напоминания по каждому заданию, гибкие расписания (несколько дней недели, раз в месяц), статистика и стрики по заданиям, группы/время дня, быстрые победы (заметки, шаблоны, вехи); [plan-perf](docs/plan-perf.md) — воспринимаемая скорость на телефоне (modulepreload, параллельная загрузка дня, мутации без reload, кэш пользователя и скелетон).
 
 Правила для агентов и разработчиков: [AGENTS.md](AGENTS.md).
 

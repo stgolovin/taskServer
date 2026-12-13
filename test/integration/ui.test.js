@@ -443,16 +443,43 @@ describe('day screen', () => {
     assert.equal(doc.querySelectorAll('#day-list .task').length, 1);
   });
 
-  it('creates tasks with a reminder time', async () => {
+  it('creates tasks with a normalised reminder time', async () => {
     const api = createFakeApi({ day: makeDay({ tasks: [] }) });
     const { doc } = await mount({ api });
 
     doc.getElementById('add-title').value = 'почистить зубы';
-    doc.getElementById('add-reminder').value = '08:30';
+    doc.getElementById('add-reminder').value = '8:30';
     submit(doc, '#add-task');
     await settle();
 
     assert.equal(api.calls.create[0].body.reminderTime, '08:30');
+    assert.match(doc.querySelector('#day-list .task-reminder').textContent, /08:30/);
+  });
+
+  it('rejects an invalid reminder time in the add form', async () => {
+    const api = createFakeApi({ day: makeDay({ tasks: [] }) });
+    const { doc } = await mount({ api });
+
+    doc.getElementById('add-title').value = 'почистить зубы';
+    doc.getElementById('add-reminder').value = '25:00';
+    submit(doc, '#add-task');
+    await settle();
+
+    assert.equal(api.calls.create.length, 0);
+    assert.equal(doc.getElementById('add-task-error').hidden, false);
+    assert.match(doc.getElementById('add-task-error').textContent, /ЧЧ:ММ/);
+  });
+
+  it('shows an active reminder badge on the task row', async () => {
+    const day = makeDay();
+    day.tasks[0].reminderTime = '08:30';
+    const api = createFakeApi({ day });
+    const { doc } = await mount({ api });
+
+    const badge = doc.querySelector('#day-list .task-reminder');
+    assert.ok(badge, 'reminder badge must be rendered');
+    assert.match(badge.textContent, /08:30/);
+    assert.equal(badge.title, 'Напоминание в 08:30');
   });
 
   it('edits a series inline from the task row', async () => {
@@ -466,13 +493,30 @@ describe('day screen', () => {
 
     form.querySelector('[name=title]').value = 'новое имя';
     form.querySelector('[name=target]').value = '3';
-    form.querySelector('[name=reminder]').value = '21:00';
+    form.querySelector('[name=reminder]').value = '7:05';
     fire(form, 'submit');
     await settle();
 
-    assert.deepEqual(api.calls.updateSeries, [['s1', { title: 'новое имя', targetCount: 3, reminderTime: '21:00' }]]);
+    assert.deepEqual(api.calls.updateSeries, [['s1', { title: 'новое имя', targetCount: 3, reminderTime: '07:05' }]]);
     assert.match(doc.getElementById('day-list').textContent, /новое имя/);
+    assert.match(doc.querySelector('#day-list .task-reminder').textContent, /07:05/);
     assert.equal(doc.querySelector('form[data-edit-form]'), null);
+  });
+
+  it('rejects an invalid reminder time in the inline editor', async () => {
+    const api = createFakeApi({ day: makeDay() });
+    const { doc } = await mount({ api });
+
+    doc.querySelector('[data-action="edit-request"]').click();
+    const form = doc.querySelector('form[data-edit-form]');
+    form.querySelector('[name=reminder]').value = '99:99';
+    fire(form, 'submit');
+    await settle();
+
+    assert.equal(api.calls.updateSeries.length, 0);
+    const error = doc.querySelector('form[data-edit-form] .form-error');
+    assert.ok(error, 'inline edit error must be shown');
+    assert.match(error.textContent, /ЧЧ:ММ/);
   });
 
   it('cancels the inline series editor', async () => {

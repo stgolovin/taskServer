@@ -272,6 +272,24 @@ input[type='password']:focus-visible {
   text-decoration-color: var(--muted);
 }
 
+.task-reminder {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: 0.45rem;
+  color: var(--muted);
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  vertical-align: baseline;
+}
+
+.task-reminder svg {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -1820,6 +1838,11 @@ input[type='time']:focus {
 
 .edit-form .form-field input {
   font-size: 0.9rem;
+}
+
+.edit-form-actions {
+  display: flex;
+  gap: 0.65rem;
 }
 
 .edit-form .form-error {
