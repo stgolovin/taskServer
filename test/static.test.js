@@ -116,4 +116,15 @@ describe('PWA assets', () => {
     assert.match(res.text, /addEventListener\('push'/);
     assert.match(res.text, /addEventListener\('notificationclick'/);
   });
+
+  it('serves every modulepreload target as JavaScript', async () => {
+    const shell = await request(app()).get('/').expect(200);
+    const hrefs = [...shell.text.matchAll(/<link rel="modulepreload" href="([^"]+)"/g)].map((match) => match[1]);
+
+    assert.ok(hrefs.includes('/app.js'), 'app.js must be preloaded');
+    for (const href of hrefs) {
+      const res = await request(app()).get(href).expect(200);
+      assert.match(res.headers['content-type'], /javascript/, href);
+    }
+  });
 });
