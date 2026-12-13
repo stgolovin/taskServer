@@ -1851,6 +1851,60 @@ input[type='time']:focus {
   font-variant-numeric: tabular-nums;
 }
 
+/* ---------- per-series statistics ---------- */
+.series-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.series-row {
+  display: grid;
+  gap: 0.32rem;
+}
+
+.series-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.series-name {
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+}
+
+.series-pct {
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.series-track {
+  display: block;
+  height: 0.42rem;
+  overflow: hidden;
+  background: var(--line);
+  border-radius: 1px;
+}
+
+.series-bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--seal);
+  opacity: 0.7;
+}
+
+.series-meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.66rem;
+  letter-spacing: 0.02em;
+}
+
 /* ---------- move form ---------- */
 .move-form {
   grid-column: 1 / -1;

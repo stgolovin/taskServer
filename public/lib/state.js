@@ -17,6 +17,7 @@ export const initialProfile = Object.freeze({
   user: null,
   stats: null,
   activity: null,
+  series: null,
   loading: false,
   error: null,
 });
@@ -193,6 +194,7 @@ export function profileReducer(state = initialProfile, action) {
         user: action.user,
         stats: action.stats,
         activity: action.activity ?? null,
+        series: action.series ?? null,
       };
     case 'profile/loadFailed':
       return { ...state, loading: false, error: action.error };

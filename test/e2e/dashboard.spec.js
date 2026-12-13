@@ -5,7 +5,7 @@ test.afterEach(async ({ page }) => {
   assertClean(page);
 });
 
-test('self dashboard shows KPI, heatmap, chart and weekly goals', async ({ page }) => {
+test('self dashboard shows KPI, heatmap, chart, weekly goals and series stats', async ({ page }) => {
   await openSelf(page);
 
   await expect(page.locator('.heatmap')).toBeVisible();
@@ -13,6 +13,8 @@ test('self dashboard shows KPI, heatmap, chart and weekly goals', async ({ page 
   await expect(page.locator('.daily-chart')).toBeVisible();
   await expect(page.locator('.daily-bar')).toHaveCount(30);
   await expect(page.locator('.week-bar-row')).toHaveCount(12);
+  await expect(page.locator('.series-row')).toHaveCount(2);
+  await expect(page.locator('.series-name').first()).toHaveText('Почистить зубы');
   await expectNoHorizontalOverflow(page);
 });
 

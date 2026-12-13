@@ -35,6 +35,37 @@ export function computeWeekStreak(statuses, currentWeek) {
   return streak;
 }
 
+/**
+ * Longest and current runs of closed occurrences of one series. Occurrences
+ * are `{ key, status }` sorted by key (date or ISO week). `skipped` and a past
+ * `open` break the run; the current key may still be open without breaking it.
+ */
+export function computeOccurrenceStreak(entries, currentKey) {
+  let best = 0;
+  let run = 0;
+  for (const entry of entries) {
+    if (entry.status === 'closed') {
+      run += 1;
+      if (run > best) best = run;
+    } else {
+      run = 0;
+    }
+  }
+
+  let current = 0;
+  for (let index = entries.length - 1; index >= 0; index -= 1) {
+    const entry = entries[index];
+    if (entry.status === 'closed') {
+      current += 1;
+      continue;
+    }
+    if (entry.status === 'open' && entry.key === currentKey) continue;
+    break;
+  }
+
+  return { current, best };
+}
+
 export function averagePerDay(totalCompletions, registeredAt, now) {
   return Math.round((totalCompletions / daysSince(registeredAt, now)) * 10) / 10;
 }
@@ -183,6 +214,72 @@ export function createStatsService({
     };
   }
 
+  function summarizeSeries(seriesDoc, entries, currentKey, kind) {
+    const planned = entries.length;
+    const closed = entries.filter((entry) => entry.status === 'closed').length;
+    const skipped = entries.filter((entry) => entry.status === 'skipped').length;
+    const streak = computeOccurrenceStreak(entries, currentKey);
+    const lastClosed = entries.findLast((entry) => entry.status === 'closed');
+
+    return {
+      seriesId: String(seriesDoc._id),
+      title: seriesDoc.title,
+      kind,
+      planned,
+      closed,
+      skipped,
+      open: planned - closed - skipped,
+      completionPct: planned === 0 ? 0 : Math.round((closed / planned) * 100),
+      currentStreak: streak.current,
+      bestStreak: streak.best,
+      lastDoneDate: lastClosed ? (kind === 'weekly' ? weekStart(lastClosed.key) : lastClosed.key) : null,
+    };
+  }
+
+  /** Read-only per-series statistics over the active series; never writes. */
+  async function seriesForUser(user) {
+    const now = clock();
+    const today = todayIn(user.timezone ?? 'UTC', now);
+    const from = addDays(today, -(periodDays - 1));
+    const currentWeek = weekKey(today);
+    const weekKeys = weekKeysFor(today, periodWeeks);
+    const oldestWeek = weekKeys[0];
+
+    const [active, dayDocs, weekRows] = await Promise.all([
+      series.activeForUser(user._id),
+      days.findSeriesHistory(user._id, from, today),
+      weeks && oldestWeek ? weeks.findRangeForUsers([user._id], oldestWeek, currentWeek) : [],
+    ]);
+
+    const bySeries = new Map();
+    for (const doc of dayDocs) {
+      const key = String(doc.seriesId);
+      const list = bySeries.get(key) ?? [];
+      list.push({ key: doc.date, status: doc.status });
+      bySeries.set(key, list);
+    }
+
+    const weeksBySeries = new Map();
+    for (const row of weekRows) {
+      const key = String(row.seriesId);
+      const list = weeksBySeries.get(key) ?? [];
+      list.push({ key: row.week, status: row.status });
+      weeksBySeries.set(key, list);
+    }
+
+    const result = [];
+    for (const doc of active) {
+      const id = String(doc._id);
+      const isWeekly = doc.recurrence?.type === 'weekly_flexible';
+      const entries = isWeekly ? weeksBySeries.get(id) : bySeries.get(id);
+      if (!entries || entries.length === 0) continue;
+      entries.sort((a, b) => a.key.localeCompare(b.key));
+      result.push(summarizeSeries(doc, entries, isWeekly ? currentWeek : today, isWeekly ? 'weekly' : 'day'));
+    }
+
+    return result.sort((a, b) => b.planned - a.planned || a.title.localeCompare(b.title, 'ru'));
+  }
+
   async function forUsers(userDocs) {
     const result = new Map();
     if (userDocs.length === 0) return result;
@@ -277,5 +374,5 @@ export function createStatsService({
     };
   }
 
-  return { forUsers, historyForUser };
+  return { forUsers, historyForUser, seriesForUser };
 }

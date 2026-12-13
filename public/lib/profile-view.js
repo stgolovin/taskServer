@@ -3,7 +3,7 @@ import { el } from './dom.js';
 import { formatDate, renderStatsGrid, roleLabel, statusLabel } from './stats-view.js';
 
 /** Personal page: own profile, statistics and history, deliberately without a calendar. */
-export function renderSelfProfile(doc, { user, stats, activity = null }) {
+export function renderSelfProfile(doc, { user, stats, activity = null, series = null }) {
   return el(
     doc,
     'div',
@@ -20,6 +20,6 @@ export function renderSelfProfile(doc, { user, stats, activity = null }) {
     ),
     el(doc, 'h4', { class: 'dashboard-title', text: 'Обзор' }),
     renderStatsGrid(doc, stats, { lastLoginAt: user.lastLoginAt }),
-    renderDashboard(doc, activity),
+    renderDashboard(doc, activity, series),
   );
 }

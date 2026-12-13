@@ -89,6 +89,38 @@ export function makeActivity() {
   return { today, from: start, to: addDays(start, 83), days, weeks };
 }
 
+/** Per-series statistics fixture for the dashboard. */
+export function makeSeriesStats() {
+  return [
+    {
+      seriesId: 's1',
+      title: 'Почистить зубы',
+      kind: 'day',
+      planned: 30,
+      closed: 24,
+      skipped: 2,
+      open: 4,
+      completionPct: 80,
+      currentStreak: 5,
+      bestStreak: 11,
+      lastDoneDate: '2026-11-22',
+    },
+    {
+      seriesId: 's2',
+      title: 'Спортзал',
+      kind: 'weekly',
+      planned: 4,
+      closed: 3,
+      skipped: 0,
+      open: 1,
+      completionPct: 75,
+      currentStreak: 3,
+      bestStreak: 3,
+      lastDoneDate: '2026-11-16',
+    },
+  ];
+}
+
 function recompute(day) {
   const closed = day.tasks.filter((task) => task.status === 'closed').length;
   const skipped = day.tasks.filter((task) => task.status === 'skipped').length;
@@ -139,6 +171,7 @@ export function createFakeApi({
   adminWeek = weekDays(),
   selfStats = DEFAULT_SELF_STATS,
   selfActivity = makeActivity(),
+  selfSeries = makeSeriesStats(),
   push = { enabled: true, publicKey: 'test-public-key', devices: [] },
   failures = {},
 } = {}) {
@@ -193,7 +226,7 @@ export function createFakeApi({
       async dashboard() {
         calls.meDashboard += 1;
         if (failures.meDashboard) throw failures.meDashboard;
-        return { user, stats: { ...selfStats }, activity: selfActivity };
+        return { user, stats: { ...selfStats }, activity: selfActivity, series: selfSeries };
       },
     },
     auth: {

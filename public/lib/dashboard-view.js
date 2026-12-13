@@ -214,8 +214,53 @@ function weeklyGoals(doc, activity) {
   );
 }
 
+function seriesBreakdown(doc, series) {
+  if (!Array.isArray(series) || series.length === 0) return null;
+
+  return section(
+    doc,
+    'По заданиям',
+    el(doc, 'p', { class: 'dashboard-hint', text: 'за последние 30 дней' }),
+    el(
+      doc,
+      'ul',
+      { class: 'series-list' },
+      ...series.map((item) => {
+        const fill = el(doc, 'span', { class: 'series-bar-fill', 'aria-hidden': 'true' });
+        fill.style.width = `${item.completionPct}%`;
+        return el(
+          doc,
+          'li',
+          { class: 'series-row' },
+          el(
+            doc,
+            'div',
+            { class: 'series-head' },
+            el(doc, 'span', { class: 'series-name', text: item.title }),
+            el(doc, 'span', { class: 'series-pct', text: `${item.completionPct}%` }),
+          ),
+          el(
+            doc,
+            'span',
+            {
+              class: 'series-track',
+              role: 'img',
+              'aria-label': `${item.title}: выполнено ${item.completionPct}%`,
+            },
+            fill,
+          ),
+          el(doc, 'p', {
+            class: 'series-meta',
+            text: `${item.closed}/${item.planned} · серия ${item.currentStreak} · лучшая ${item.bestStreak}`,
+          }),
+        );
+      }),
+    ),
+  );
+}
+
 /** Dashboard sections for the personal profile. Read-only and dependency-free. */
-export function renderDashboard(doc, activity) {
+export function renderDashboard(doc, activity, series = []) {
   if (!activity || !Array.isArray(activity.days)) {
     return el(doc, 'p', { class: 'dashboard-empty', text: 'Пока нет данных.' });
   }
@@ -227,5 +272,6 @@ export function renderDashboard(doc, activity) {
     heatmap(doc, activity),
     dailyChart(doc, activity),
     weeklyGoals(doc, activity),
+    seriesBreakdown(doc, series),
   );
 }

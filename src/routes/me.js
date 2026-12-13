@@ -13,10 +13,14 @@ export function createMeRouter({ stats }) {
   });
 
   router.get('/dashboard', async (req, res) => {
-    const [byUser, activity] = await Promise.all([stats.forUsers([req.user]), stats.historyForUser(req.user)]);
+    const [byUser, activity, series] = await Promise.all([
+      stats.forUsers([req.user]),
+      stats.historyForUser(req.user),
+      stats.seriesForUser(req.user),
+    ]);
     const statsValue = byUser.get(String(req.user._id));
 
-    res.json({ data: { ...toSelfProfileView(req.user, statsValue), activity } });
+    res.json({ data: { ...toSelfProfileView(req.user, statsValue), activity, series } });
   });
 
   return router;

@@ -187,5 +187,14 @@ export function createDayInstancesRepo(collection) {
         ])
         .toArray();
     },
+
+    /** Per-series occurrence rows for read-only statistics (streaks, rates). */
+    findSeriesHistory(userId, from, to) {
+      return collection
+        .find({ userId, date: { $gte: from, $lte: to }, status: { $ne: 'deleted' } })
+        .project({ _id: 0, seriesId: 1, date: 1, status: 1 })
+        .sort({ date: 1 })
+        .toArray();
+    },
   };
 }

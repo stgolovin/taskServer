@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { averagePerDay, computeStatusStreak, computeWeekStreak } from '../../src/stats.js';
+import { averagePerDay, computeOccurrenceStreak, computeStatusStreak, computeWeekStreak } from '../../src/stats.js';
 
 describe('statistics', () => {
   const now = new Date('2026-11-22T12:00:00.000Z');
@@ -77,5 +77,53 @@ describe('statistics', () => {
     assert.equal(averagePerDay(5, createdAt, now), 0.5);
     assert.equal(averagePerDay(0, createdAt, now), 0);
     assert.equal(averagePerDay(22, createdAt, now), 2);
+  });
+
+  it('counts per-series streaks over scheduled occurrences', () => {
+    const entries = [
+      { key: '2026-11-18', status: 'closed' },
+      { key: '2026-11-19', status: 'closed' },
+      { key: '2026-11-20', status: 'open' },
+      { key: '2026-11-21', status: 'closed' },
+      { key: '2026-11-22', status: 'closed' },
+    ];
+
+    assert.deepEqual(computeOccurrenceStreak(entries, '2026-11-22'), { current: 2, best: 2 });
+    assert.deepEqual(computeOccurrenceStreak([], '2026-11-22'), { current: 0, best: 0 });
+  });
+
+  it('does not break a per-series streak while today is still open', () => {
+    const entries = [
+      { key: '2026-11-20', status: 'closed' },
+      { key: '2026-11-21', status: 'closed' },
+      { key: '2026-11-22', status: 'open' },
+    ];
+
+    assert.deepEqual(computeOccurrenceStreak(entries, '2026-11-22'), { current: 2, best: 2 });
+  });
+
+  it('breaks a per-series streak on a skipped or a past open occurrence', () => {
+    const skippedToday = [
+      { key: '2026-11-21', status: 'closed' },
+      { key: '2026-11-22', status: 'skipped' },
+    ];
+    assert.deepEqual(computeOccurrenceStreak(skippedToday, '2026-11-22'), { current: 0, best: 1 });
+
+    const pastOpen = [
+      { key: '2026-11-20', status: 'closed' },
+      { key: '2026-11-21', status: 'open' },
+      { key: '2026-11-22', status: 'closed' },
+    ];
+    assert.deepEqual(computeOccurrenceStreak(pastOpen, '2026-11-22'), { current: 1, best: 1 });
+  });
+
+  it('counts per-week streaks for weekly goals', () => {
+    const entries = [
+      { key: '2026-W45', status: 'closed' },
+      { key: '2026-W46', status: 'closed' },
+      { key: '2026-W47', status: 'open' },
+    ];
+
+    assert.deepEqual(computeOccurrenceStreak(entries, '2026-W47'), { current: 2, best: 2 });
   });
 });

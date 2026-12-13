@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { addDays } from '../../public/lib/dates.js';
-import { makeActivity, regularUser } from '../helpers/fake-api.js';
+import { makeActivity, makeSeriesStats, regularUser } from '../helpers/fake-api.js';
 import {
   ADMIN_TARGET_ID,
   makeAdminTargetUser,
@@ -106,7 +106,7 @@ export async function mockApi(page, scenario = {}) {
 
     if (method === 'GET' && path === '/api/me/dashboard') {
       return json(route, 200, {
-        data: { user, stats: { ...selfStats }, activity: makeActivity() },
+        data: { user, stats: { ...selfStats }, activity: makeActivity(), series: makeSeriesStats() },
       });
     }
 

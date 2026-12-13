@@ -1046,7 +1046,21 @@ describe('self profile', () => {
     assert.ok(doc.querySelector('#self-content .heatmap'));
     assert.ok(doc.querySelector('#self-content .daily-chart'));
     assert.match(doc.getElementById('self-content').textContent, /Недельные цели/);
+    assert.match(doc.getElementById('self-content').textContent, /По заданиям/);
+    assert.equal(doc.querySelectorAll('#self-content .series-row').length, 2);
+    assert.match(doc.getElementById('self-content').textContent, /Почистить зубы/);
+    assert.match(doc.getElementById('self-content').textContent, /серия 5/);
     assert.equal(api.calls.meDashboard, 1);
+  });
+
+  it('hides the per-series section when there is no data', async () => {
+    const api = createFakeApi({ selfSeries: [] });
+    const { doc, app } = await mount({ api });
+
+    await app.navigate(`/users/${regularUser.id}`);
+    await settle();
+
+    assert.equal(doc.querySelector('#self-content .series-row'), null);
   });
 
   it('redirects a foreign id to the own profile', async () => {

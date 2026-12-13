@@ -104,4 +104,58 @@ describe('self statistics API', { skip: skipReason }, () => {
     const after = await server.dayInstances.collection.countDocuments({ userId: alice._id });
     assert.equal(after, before);
   });
+
+  it('returns per-series statistics and streaks without writing', async () => {
+    const alice = await server.createUser('alice', { timezone: 'UTC' });
+    const daily = await server.seedSeries(alice, {
+      title: 'зубы',
+      recurrence: { type: 'daily', startDate: '2026-11-01' },
+    });
+    await server.seedDayInstance(alice, daily._id, { date: '2026-11-19', status: 'closed' });
+    await server.seedDayInstance(alice, daily._id, { date: '2026-11-20', status: 'skipped' });
+    await server.seedDayInstance(alice, daily._id, { date: '2026-11-21', status: 'closed' });
+    await server.seedDayInstance(alice, daily._id, { date: '2026-11-22', status: 'closed' });
+
+    const weekly = await server.seedSeries(alice, {
+      title: 'спортзал',
+      recurrence: { type: 'weekly_flexible', startDate: '2026-10-01' },
+    });
+    await server.seedWeekInstance(alice, weekly._id, '2026-W46', { status: 'closed' });
+    await server.seedWeekInstance(alice, weekly._id, '2026-W47', { status: 'open' });
+
+    const agent = await server.loginAs('alice');
+    const before = await server.dayInstances.collection.countDocuments({ userId: alice._id });
+
+    const res = await agent.get('/api/me/dashboard').expect(200);
+    const series = res.body.data.series;
+    assert.equal(series.length, 2);
+
+    const dailyStats = series.find((item) => item.title === 'зубы');
+    assert.deepEqual(dailyStats, {
+      seriesId: String(daily._id),
+      title: 'зубы',
+      kind: 'day',
+      planned: 4,
+      closed: 3,
+      skipped: 1,
+      open: 0,
+      completionPct: 75,
+      currentStreak: 2,
+      bestStreak: 2,
+      lastDoneDate: '2026-11-22',
+    });
+
+    const weeklyStats = series.find((item) => item.title === 'спортзал');
+    assert.equal(weeklyStats.kind, 'weekly');
+    assert.equal(weeklyStats.planned, 2);
+    assert.equal(weeklyStats.closed, 1);
+    assert.equal(weeklyStats.open, 1);
+    assert.equal(weeklyStats.completionPct, 50);
+    assert.equal(weeklyStats.currentStreak, 1);
+    assert.equal(weeklyStats.bestStreak, 1);
+    assert.equal(weeklyStats.lastDoneDate, '2026-11-09');
+
+    const after = await server.dayInstances.collection.countDocuments({ userId: alice._id });
+    assert.equal(after, before);
+  });
 });

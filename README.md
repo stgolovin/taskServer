@@ -80,7 +80,7 @@ Behaviour:
 - **Deleting tasks** — `×` on today or a future day asks whether to delete only that occurrence or the whole series from that date. Works for open, closed and skipped tasks; past days stay read-only.
 - **Moving tasks** — open tasks on today/future days have a `↗` action. It opens an inline date field; only another today/future date is allowed. Moves one occurrence, not the series; the old day keeps a tombstone for recurring tasks.
 - **Editing** — today and yesterday are editable until the end of today (user's time zone); older days are read-only. Yesterday also allows skip/unskip. Future days can be planned but not marked before they arrive. Deleting is available for today and future days only. The `✎` action opens an inline series editor (title, target, reminder time): open today/future occurrences follow the edit, closed and past ones keep their snapshots. The reminder time field accepts `H:MM`/`HH:MM` and is normalised; leaving it empty and saving turns the reminder off.
-- **Profile** — `/users/:id` shows your role, time zone, registration date, statistics (day, streaks, weekly goals), a 12-week activity heatmap, a 30-day closed-task chart and weekly-goal history. Only your own id is accessible; other ids redirect to your profile.
+- **Profile** — `/users/:id` shows your role, time zone, registration date, statistics (day, streaks, weekly goals), a 12-week activity heatmap, a 30-day closed-task chart, weekly-goal history and 30-day per-task completion with current/best streaks. Only your own id is accessible; other ids redirect to your profile.
 - **Settings** — `/profile` changes password, time zone and notifications: the daily push summary time, connecting this device and an iOS home-screen hint. Changing the zone affects future day boundaries only; past days keep their calendar dates.
 - **Password visibility** — every password field has an eye toggle that reveals or hides what is typed; `aria-label`, `title` and `aria-pressed` reflect the current state.
 - **Admin calendar** — the user card has a read-only week strip, day list and weekly goals; `?date=YYYY-MM-DD` keeps the selected day in the URL.
@@ -117,7 +117,7 @@ Every user has a personal dashboard at `/users/:id` (own id only); admin pages r
 | `PATCH` | `/api/auth/me` | session | `{ timezone?, notifications? }`; history is not recalculated. `notifications` is `{ enabled, summaryTime? }` |
 | `POST` | `/api/auth/password` | session | `{ currentPassword, newPassword }` → 204; other sessions revoked |
 | `GET` | `/api/me/stats` | session | own profile and statistics (`{ user, stats }`); no `userId` parameter |
-| `GET` | `/api/me/dashboard` | session | own profile, statistics and read-only 84-day/12-week activity history (`{ user, stats, activity }`) |
+| `GET` | `/api/me/dashboard` | session | own profile, statistics, read-only 84-day/12-week activity history and 30-day per-task statistics (`{ user, stats, activity, series }`) |
 
 `user` is `{ id, username, timezone, notifications, role, status, createdAt, lastLoginAt }` — never a password hash. `notifications` defaults to `{ enabled: false, summaryTime: "09:00" }`.
 
@@ -276,7 +276,7 @@ npm run format:check    # Prettier
 
 First mobile run: `npx playwright install --with-deps chromium webkit`. Manual visual review: `VISUAL=1 npx playwright test test/e2e/visual.spec.js`.
 
-**453 node-теста** и отдельная мобильная e2e-матрица:
+**459 node-тестов** и отдельная мобильная e2e-матрица:
 
 - `test/auth.test.js` — registration, login, rate limit (login and password change), sessions, passwords, time zone, notification settings (32).
 - `test/me.test.js` — self profile and statistics, session-only access, no foreign data.
@@ -292,7 +292,7 @@ First mobile run: `npx playwright install --with-deps chromium webkit`. Manual v
 - `test/unit/profile.test.js`, `test/unit/auth-service.test.js` — profile envelopes and auth error propagation.
 - `test/unit/date-parity.test.js` — one contract for client and server date helpers.
 - `test/unit/{passwords,tokens,credentials,sessions,policy,stats,cookies,rateLimit,api,state,router}.test.js` — pure logic, reducers, client, router.
-- `test/integration/ui.test.js` — real `index.html` in jsdom: login/registration with TZ, week strip, counters, collapsible create form with reminder time and weekday chips, inline series editor and reminder badge, yesterday editing, read-only days, weekly goals, profile/password (including password visibility toggles), notifications UI, admin calendar, weekly metrics, deletion scope, self profile and settings (101).
+- `test/integration/ui.test.js` — real `index.html` in jsdom: login/registration with TZ, week strip, counters, collapsible create form with reminder time and weekday chips, inline series editor and reminder badge, yesterday editing, read-only days, weekly goals, profile/password (including password visibility toggles), notifications UI, admin calendar, weekly metrics, per-task statistics, deletion scope, self profile and settings (102).
 - `test/static.test.js`, `test/db-wipe.test.js`, `test/errors.test.js`, `test/db-availability.test.js` — hosting, PWA assets, SPA fallbacks, wipe, 500/413 envelopes, Mongo preflight.
 - `test/e2e/*.spec.js` — Playwright: no horizontal scroll at 320/390/430, form fields 16 px, tap targets 44 px, weekday chips, password visibility toggle, two-row week strip, admin cards/table breakpoint, M7, desktop hover, PWA manifest/service-worker registration; API is stubbed with `page.route`, Mongo not needed (100 passed / 44 skipped by project matrix).
 
