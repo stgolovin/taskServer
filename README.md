@@ -367,11 +367,11 @@ Back up first if the data matters: `docker compose exec mongo mongodump --db tas
 
 ## Планы для улучшения
 
-**Выполнено:** [plan-calendar](docs/plan-calendar.md) — дни/recurrence/TZ; [plan-users](docs/plan-users.md) — аккаунты и изоляция; [plan-edits](docs/plan-edits.md) — вчерашний день, недельная статистика, формы; [plan-next](docs/plan-next.md) — админ-календарь, тесты, покрытие, билдеры; [plan-self-profile](docs/plan-self-profile.md) — личный профиль `/users/:id`; [plan-code-health](docs/plan-code-health.md) — этапы 0–6; [plan-mobile](docs/plan-mobile.md) — мобильная адаптация и Playwright-геометрия; [plan-dashboard](docs/plan-dashboard.md) — месячная сетка и дашборд статистики; [plan-move-task](docs/plan-move-task.md) — перенос задания на другой день; [plan-pwa-push](docs/plan-pwa-push.md) — PWA и Web Push для iOS (2026-12-03; проверено на iPhone и Apple Watch 2026-12-12).
+**Выполнено:** [plan-calendar](docs/plan-calendar.md) — дни/recurrence/TZ; [plan-users](docs/plan-users.md) — аккаунты и изоляция; [plan-edits](docs/plan-edits.md) — вчерашний день, недельная статистика, формы; [plan-next](docs/plan-next.md) — админ-календарь, тесты, покрытие, билдеры; [plan-self-profile](docs/plan-self-profile.md) — личный профиль `/users/:id`; [plan-code-health](docs/plan-code-health.md) — этапы 0–6; [plan-mobile](docs/plan-mobile.md) — мобильная адаптация и Playwright-геометрия; [plan-dashboard](docs/plan-dashboard.md) — месячная сетка и дашборд статистики; [plan-move-task](docs/plan-move-task.md) — перенос задания на другой день; [plan-pwa-push](docs/plan-pwa-push.md) — PWA и Web Push для iOS (2026-12-03; проверено на iPhone и Apple Watch 2026-12-12); [plan-perf](docs/plan-perf.md) — воспринимаемая скорость: modulepreload, параллельный день, мутации без reload, кэш пользователя и скелетон (2026-12-13).
 
 **Открыто:** [plan-release](docs/plan-release.md) — эксплуатация (бэкап, мониторинг, firewall); ручной прогон на реальном Android.
 
-**Запланировано:** [plan-habits](docs/plan-habits.md) — напоминания по каждому заданию, гибкие расписания (несколько дней недели, раз в месяц), статистика и стрики по заданиям, группы/время дня, быстрые победы (заметки, шаблоны, вехи); [plan-perf](docs/plan-perf.md) — воспринимаемая скорость на телефоне (modulepreload, параллельная загрузка дня, мутации без reload, кэш пользователя и скелетон).
+**Запланировано:** [plan-habits](docs/plan-habits.md) — напоминания по каждому заданию, гибкие расписания (несколько дней недели, раз в месяц), статистика и стрики по заданиям, группы/время дня, быстрые победы (заметки, шаблоны, вехи).
 
 Правила для агентов и разработчиков: [AGENTS.md](AGENTS.md).
 
