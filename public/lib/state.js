@@ -70,6 +70,27 @@ export function authReducer(state = initialAuth, action) {
   }
 }
 
+export function summarizeTasks(tasks = []) {
+  const total = tasks.length;
+  const closed = tasks.filter((task) => task.status === 'closed').length;
+  const skipped = tasks.filter((task) => task.status === 'skipped').length;
+  return { total, closed, skipped, open: total - closed - skipped };
+}
+
+function weekStatus(summary) {
+  if (summary.total === 0) return 'empty';
+  return summary.open === 0 ? 'closed' : 'open';
+}
+
+/** Re-derive the day summary and its week-strip cell after a local mutation. */
+function deriveDay(state) {
+  const summary = summarizeTasks(state.tasks);
+  const weekDays = (state.weekDays ?? []).map((day) =>
+    day.date === state.date ? { ...day, ...summary, status: weekStatus(summary) } : day,
+  );
+  return { ...state, summary, isClosed: summary.total > 0 && summary.open === 0, weekDays };
+}
+
 export function dayReducer(state = initialDay, action) {
   switch (action.type) {
     case 'day/loadStarted':
@@ -122,6 +143,39 @@ export function dayReducer(state = initialDay, action) {
       };
     case 'day/monthClosed':
       return { ...state, month: { ...state.month, open: false, error: null } };
+    case 'day/taskReplaced': {
+      const task = action.task;
+      if (!task?.id || !state.tasks.some((item) => item.id === task.id)) return state;
+      return deriveDay({
+        ...state,
+        tasks: state.tasks.map((item) => (item.id === task.id ? { ...item, ...task } : item)),
+      });
+    }
+    case 'day/taskRemoved': {
+      const tasks = state.tasks.filter((item) => item.id !== action.id);
+      if (tasks.length === state.tasks.length) return state;
+      return deriveDay({ ...state, tasks });
+    }
+    case 'day/tasksRemoved': {
+      if (action.from && state.date < action.from) return state;
+      const tasks = state.tasks.filter((item) => item.seriesId !== action.seriesId);
+      if (tasks.length === state.tasks.length) return state;
+      return deriveDay({ ...state, tasks });
+    }
+    case 'day/weekGoalReplaced': {
+      const goal = action.goal;
+      if (!goal?.id || !state.weeklyGoals.some((item) => item.id === goal.id)) return state;
+      return { ...state, weeklyGoals: state.weeklyGoals.map((item) => (item.id === goal.id ? goal : item)) };
+    }
+    case 'day/weekDaysReplaced': {
+      const weekDays = action.weekDays ?? [];
+      return {
+        ...state,
+        weekDays,
+        weekStart: weekDays[0]?.date ?? null,
+        weekEnd: weekDays[weekDays.length - 1]?.date ?? null,
+      };
+    }
     default:
       return state;
   }

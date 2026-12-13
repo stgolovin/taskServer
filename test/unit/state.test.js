@@ -11,6 +11,7 @@ import {
   initialProfile,
   profileReducer,
   rootReducer,
+  summarizeTasks,
 } from '../../public/lib/state.js';
 
 const task = (id, overrides = {}) => ({
@@ -212,5 +213,109 @@ describe('root reducer and store', () => {
 
     store.dispatch({ type: 'day/unknown' });
     assert.equal(calls, 1);
+  });
+});
+
+describe('day mutations without reload', () => {
+  const dayState = (overrides = {}) => ({
+    ...initialDay,
+    date: '2026-11-22',
+    today: '2026-11-22',
+    editable: true,
+    tasks: [task('a'), task('b', { status: 'closed', progress: 1 })],
+    weeklyGoals: [{ id: 'w1', seriesId: 'sw', week: '2026-W47', title: 'спортзал', status: 'open' }],
+    weekDays: [
+      { date: '2026-11-21', total: 0, closed: 0, skipped: 0, open: 0, status: 'empty' },
+      { date: '2026-11-22', total: 2, closed: 1, skipped: 0, open: 1, status: 'open' },
+      { date: '2026-11-23', total: 0, closed: 0, skipped: 0, open: 0, status: 'empty' },
+    ],
+    summary: { total: 2, closed: 1, skipped: 0, open: 1 },
+    isClosed: false,
+    ...overrides,
+  });
+
+  it('summarizes task statuses', () => {
+    assert.deepEqual(summarizeTasks([task('a'), task('b', { status: 'closed' }), task('c', { status: 'skipped' })]), {
+      total: 3,
+      closed: 1,
+      skipped: 1,
+      open: 1,
+    });
+  });
+
+  it('replaces a task and derives summary, seal and the week cell', () => {
+    const state = dayReducer(dayState(), {
+      type: 'day/taskReplaced',
+      task: { ...task('a'), status: 'closed', progress: 1 },
+    });
+
+    assert.deepEqual(state.summary, { total: 2, closed: 2, skipped: 0, open: 0 });
+    assert.equal(state.isClosed, true);
+    assert.deepEqual(state.weekDays[1], {
+      date: '2026-11-22',
+      total: 2,
+      closed: 2,
+      skipped: 0,
+      open: 0,
+      status: 'closed',
+    });
+    assert.deepEqual(state.weekDays[0], dayState().weekDays[0], 'other days must stay untouched');
+  });
+
+  it('removes a task and reopens the day', () => {
+    const closedDay = dayState({
+      tasks: [task('a', { status: 'closed', progress: 1 })],
+      summary: { total: 1, closed: 1, skipped: 0, open: 0 },
+      isClosed: true,
+    });
+
+    const state = dayReducer(closedDay, { type: 'day/taskRemoved', id: 'a' });
+
+    assert.deepEqual(state.tasks, []);
+    assert.deepEqual(state.summary, { total: 0, closed: 0, skipped: 0, open: 0 });
+    assert.equal(state.isClosed, false);
+    assert.equal(state.weekDays[1].status, 'empty');
+  });
+
+  it('replaces the week goal from the API response', () => {
+    const state = dayReducer(dayState(), {
+      type: 'day/weekGoalReplaced',
+      goal: { id: 'w1', seriesId: 'sw', week: '2026-W47', title: 'спортзал', status: 'closed' },
+    });
+
+    assert.equal(state.weeklyGoals[0].status, 'closed');
+  });
+
+  it('removes a series from the current day', () => {
+    const state = dayReducer(
+      dayState({
+        tasks: [task('a', { seriesId: 's1' }), task('b', { seriesId: 's2', status: 'closed', progress: 1 })],
+      }),
+      { type: 'day/tasksRemoved', seriesId: 's1', from: '2026-11-22' },
+    );
+
+    assert.deepEqual(
+      state.tasks.map((item) => item.id),
+      ['b'],
+    );
+    assert.deepEqual(state.summary, { total: 1, closed: 1, skipped: 0, open: 0 });
+  });
+
+  it('does not remove a series when the current day is before from', () => {
+    const initial = dayState();
+    const state = dayReducer(initial, { type: 'day/tasksRemoved', seriesId: 's1', from: '2026-11-23' });
+    assert.equal(state, initial);
+  });
+
+  it('replaces the week strip and its bounds', () => {
+    const nextWeek = [
+      { date: '2026-11-23', total: 1, closed: 1, skipped: 0, open: 0, status: 'closed' },
+      { date: '2026-11-24', total: 0, closed: 0, skipped: 0, open: 0, status: 'empty' },
+    ];
+    const state = dayReducer(dayState(), { type: 'day/weekDaysReplaced', weekDays: nextWeek });
+
+    assert.deepEqual(state.weekDays, nextWeek);
+    assert.equal(state.weekStart, '2026-11-23');
+    assert.equal(state.weekEnd, '2026-11-24');
   });
 });

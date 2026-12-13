@@ -1619,3 +1619,97 @@ describe('day screen requests', () => {
     assert.equal(dispatched.at(-1).type, 'day/loaded');
   });
 });
+
+describe('day screen mutations without reload', () => {
+  it('applies progress without re-reading the day', async () => {
+    const api = createFakeApi();
+    const { doc } = await mount({ api });
+    const dayCalls = api.calls.day.length;
+
+    doc.querySelector('[data-action=progress][data-delta="1"]').click();
+    await settle();
+
+    assert.deepEqual(api.calls.progress, [['i1', 1]]);
+    assert.equal(api.calls.day.length, dayCalls, 'no full day reload');
+    assert.equal(doc.getElementById('day-state').textContent, 'день закрыт');
+  });
+
+  it('applies skip without re-reading the day', async () => {
+    const api = createFakeApi();
+    const { doc } = await mount({ api });
+    const dayCalls = api.calls.day.length;
+
+    doc.querySelector('[data-action=skip]').click();
+    await settle();
+
+    assert.deepEqual(api.calls.skip, ['i1']);
+    assert.equal(api.calls.day.length, dayCalls);
+    assert.ok(doc.querySelector('.task.is-skipped'));
+  });
+
+  it('removes a deleted occurrence without re-reading the day', async () => {
+    const api = createFakeApi({
+      day: makeDay({
+        date: '2026-11-23',
+        tasks: [
+          {
+            id: 'i1',
+            seriesId: 's1',
+            title: 'зарядка',
+            progress: 0,
+            targetCount: 1,
+            status: 'open',
+            recurrenceType: 'daily',
+          },
+        ],
+      }),
+    });
+    const { doc } = await mount({ api, url: 'http://localhost/day/2026-11-23' });
+    const dayCalls = api.calls.day.length;
+
+    doc.querySelector('[data-action=delete-request]').click();
+    doc.querySelector('[data-action=delete-instance]').click();
+    await settle();
+
+    assert.deepEqual(api.calls.deleteInstance, ['i1']);
+    assert.equal(api.calls.day.length, dayCalls, 'no full day reload');
+    assert.equal(doc.querySelector('#day-list .task'), null);
+  });
+
+  it('applies a weekly goal toggle without re-reading the day', async () => {
+    const api = createFakeApi({
+      day: makeDay({
+        weeklyGoals: [
+          { id: 'w1', seriesId: 'sw', week: '2026-W47', title: 'спортзал', status: 'open', completedAt: null },
+        ],
+      }),
+    });
+    const { doc } = await mount({ api });
+    const dayCalls = api.calls.day.length;
+
+    doc.querySelector('[data-action=week-toggle]').click();
+    await settle();
+
+    assert.deepEqual(api.calls.weekToggle, [['w1', 'closed']]);
+    assert.equal(api.calls.day.length, dayCalls);
+    assert.ok(doc.querySelector('#weekly-list .task.is-done'));
+  });
+
+  it('refreshes only the week strip after a move', async () => {
+    const api = createFakeApi();
+    const { doc } = await mount({ api });
+    const dayCalls = api.calls.day.length;
+    const rangeCalls = api.calls.range;
+
+    doc.querySelector('[data-action=move-request]').click();
+    const form = doc.querySelector('[data-move-form]');
+    form.querySelector('input[type=date]').value = '2026-11-25';
+    fire(form, 'submit');
+    await settle();
+
+    assert.deepEqual(api.calls.move, [['i1', '2026-11-25']]);
+    assert.equal(api.calls.day.length, dayCalls, 'no full day reload');
+    assert.equal(api.calls.range, rangeCalls + 1, 'week strip refreshed in the background');
+    assert.equal(doc.querySelector('#day-list .task'), null);
+  });
+});

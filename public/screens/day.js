@@ -75,21 +75,87 @@ export function createDayScreen({ doc, client, store, dispatch, handleUnauthoriz
     dispatch({ type: 'day/setError', error: toUiError(error), scope });
   }
 
-  async function mutate(action) {
+  function currentTask(id) {
+    return store.getState().day.tasks.find((task) => task.id === id);
+  }
+
+  /** Apply a PATCH response locally; the PATCH view may omit series fields. */
+  async function patchTask(action) {
     dispatch({ type: 'day/clearError' });
+    const requestedDate = store.getState().day.date;
     try {
-      await action();
-      await reload();
+      const updated = await action();
+      if (!updated || store.getState().day.date !== requestedDate) return;
+      const current = currentTask(updated.id);
+      if (!current) return;
+      dispatch({
+        type: 'day/taskReplaced',
+        task: {
+          ...current,
+          ...updated,
+          recurrenceType: current.recurrenceType,
+          reminderTime: current.reminderTime,
+        },
+      });
     } catch (error) {
       reportError(error);
     }
   }
 
+  async function removeTask(id, action) {
+    dispatch({ type: 'day/clearError' });
+    const requestedDate = store.getState().day.date;
+    try {
+      await action();
+      if (store.getState().day.date !== requestedDate) return;
+      dispatch({ type: 'day/taskRemoved', id });
+    } catch (error) {
+      reportError(error);
+    }
+  }
+
+  async function refreshWeek(date) {
+    try {
+      const weekStart = startOfWeek(date);
+      const weekDays = await client.days.getRange(weekStart, addDays(weekStart, 6));
+      if (store.getState().day.date !== date) return;
+      dispatch({ type: 'day/weekDaysReplaced', weekDays });
+    } catch {
+      // A background strip refresh is best-effort; the day itself stays usable.
+    }
+  }
+
   async function moveTask(id, date) {
     dispatch({ type: 'day/clearError' });
+    const requestedDate = store.getState().day.date;
     try {
       await client.days.move(id, date);
-      await reload();
+      if (store.getState().day.date !== requestedDate) return;
+      dispatch({ type: 'day/taskRemoved', id });
+      void refreshWeek(requestedDate);
+    } catch (error) {
+      reportError(error);
+    }
+  }
+
+  async function stopSeriesFrom(seriesId, from) {
+    dispatch({ type: 'day/clearError' });
+    const requestedDate = store.getState().day.date;
+    try {
+      await client.days.stopSeries(seriesId, from);
+      if (store.getState().day.date !== requestedDate) return;
+      dispatch({ type: 'day/tasksRemoved', seriesId, from });
+      void refreshWeek(requestedDate);
+    } catch (error) {
+      reportError(error);
+    }
+  }
+
+  async function toggleWeekGoal(id, status) {
+    dispatch({ type: 'day/clearError' });
+    try {
+      const goal = await client.days.setWeekStatus(id, status);
+      if (goal) dispatch({ type: 'day/weekGoalReplaced', goal });
     } catch (error) {
       reportError(error);
     }
@@ -120,12 +186,12 @@ export function createDayScreen({ doc, client, store, dispatch, handleUnauthoriz
   }
 
   const dayView = createDayView(doc, {
-    onProgress: (id, delta) => void mutate(() => client.days.setProgress(id, delta)),
-    onSkip: (id) => void mutate(() => client.days.skip(id)),
-    onUnskip: (id) => void mutate(() => client.days.unskip(id)),
-    onDeleteInstance: (id) => void mutate(() => client.days.deleteInstance(id)),
-    onStopSeriesFrom: (seriesId, date) => void mutate(() => client.days.stopSeries(seriesId, date)),
-    onWeekToggle: (id, status) => void mutate(() => client.days.setWeekStatus(id, status)),
+    onProgress: (id, delta) => void patchTask(() => client.days.setProgress(id, delta)),
+    onSkip: (id) => void patchTask(() => client.days.skip(id)),
+    onUnskip: (id) => void patchTask(() => client.days.unskip(id)),
+    onDeleteInstance: (id) => void removeTask(id, () => client.days.deleteInstance(id)),
+    onStopSeriesFrom: (seriesId, date) => void stopSeriesFrom(seriesId, date),
+    onWeekToggle: (id, status) => void toggleWeekGoal(id, status),
     onAdd: (date, body) => void addTask(date, body),
     onEditSeries: (seriesId, patch) => void editSeries(seriesId, patch),
     onMove: (id, date) => void moveTask(id, date),
