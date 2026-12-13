@@ -9,12 +9,7 @@ export function renderAuth(doc, mode) {
     'div',
     { class: 'auth-inner' },
     el(doc, 'h2', { class: 'section-title', id: 'auth-heading', text: isRegister ? 'Регистрация' : 'Вход' }),
-    el(doc, 'p', {
-      class: 'hint',
-      text: isRegister
-        ? 'Первый зарегистрированный пользователь становится администратором.'
-        : 'Войдите, чтобы увидеть свои задачи.',
-    }),
+    isRegister ? null : el(doc, 'p', { class: 'hint', text: 'Войдите, чтобы увидеть свои задачи.' }),
     el(
       doc,
       'form',

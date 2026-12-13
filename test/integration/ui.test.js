@@ -138,6 +138,16 @@ describe('auth screens', () => {
     assert.equal(window.location.pathname, '/');
   });
 
+  it('keeps the login hint but drops the registration admin hint', async () => {
+    const loginApi = createFakeApi({ user: null });
+    const login = await mount({ api: loginApi, url: 'http://localhost/login' });
+    assert.match(login.doc.querySelector('#auth-view .hint').textContent, /Войдите/);
+
+    const registerApi = createFakeApi({ user: null });
+    const register = await mount({ api: registerApi, url: 'http://localhost/register' });
+    assert.equal(register.doc.querySelector('#auth-view .hint'), null);
+  });
+
   it('reveals the login password with the eye toggle', async () => {
     const api = createFakeApi({ user: null });
     const { doc } = await mount({ api, url: 'http://localhost/login' });
