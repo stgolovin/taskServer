@@ -178,6 +178,63 @@ function moveButton(doc) {
   });
 }
 
+function editButton(doc) {
+  return el(doc, 'button', {
+    type: 'button',
+    class: 'action icon',
+    'data-action': 'edit-request',
+    title: 'изменить задание',
+    'aria-label': 'изменить задание',
+    text: '✎',
+  });
+}
+
+function editForm(doc, task, { error = null } = {}) {
+  const form = el(
+    doc,
+    'form',
+    { class: 'edit-form', dataset: { editForm: '', seriesId: task.seriesId }, autocomplete: 'off' },
+    el(
+      doc,
+      'label',
+      { class: 'form-field grow' },
+      'Задание',
+      el(doc, 'input', {
+        name: 'title',
+        type: 'text',
+        maxlength: '200',
+        value: task.title,
+        required: true,
+      }),
+    ),
+    el(
+      doc,
+      'label',
+      { class: 'form-field small-field' },
+      'Цель',
+      el(doc, 'input', {
+        name: 'target',
+        type: 'number',
+        inputmode: 'numeric',
+        min: '1',
+        max: '10',
+        value: String(task.targetCount),
+      }),
+    ),
+    el(
+      doc,
+      'label',
+      { class: 'form-field' },
+      'Напомнить в',
+      el(doc, 'input', { name: 'reminder', type: 'time', value: task.reminderTime ?? '' }),
+    ),
+    el(doc, 'button', { type: 'submit', class: 'action', text: 'Сохранить' }),
+    el(doc, 'button', { type: 'button', class: 'action', 'data-action': 'cancel-edit', text: 'Отмена' }),
+  );
+  if (error) form.append(el(doc, 'p', { class: 'form-error', role: 'alert', text: error }));
+  return form;
+}
+
 function moveForm(doc, task, { today, error = null }) {
   const input = el(doc, 'input', {
     id: `move-date-${task.id}`,
@@ -209,6 +266,8 @@ export function renderTaskRow(
     deletingTaskId = null,
     movingTaskId = null,
     moveError = null,
+    editingTaskId = null,
+    editError = null,
     today = false,
     todayDate = null,
     movable = false,
@@ -223,6 +282,11 @@ export function renderTaskRow(
 
   item.append(controlFor(doc, task, editable));
   item.append(el(doc, 'span', { class: 'title', text: task.title }));
+
+  if (editingTaskId === task.id) {
+    item.append(editForm(doc, task, { error: editError }));
+    return item;
+  }
 
   if (movingTaskId === task.id) {
     item.append(moveForm(doc, task, { today: todayDate, error: moveError }));
@@ -244,6 +308,7 @@ export function renderTaskRow(
             editable
               ? el(doc, 'button', { type: 'button', class: 'action', 'data-action': 'unskip', text: 'Вернуть' })
               : null,
+            editable || future ? editButton(doc) : null,
             deletable ? deleteButton(doc) : null,
           )
         : null;
@@ -266,7 +331,9 @@ export function renderTaskRow(
   if (deleting) {
     actions = deleteControls(doc, task, { deletingTaskId, today });
   } else if (future) {
-    const controls = [movable ? moveButton(doc) : null, deletable ? deleteButton(doc) : null].filter(Boolean);
+    const controls = [editButton(doc), movable ? moveButton(doc) : null, deletable ? deleteButton(doc) : null].filter(
+      Boolean,
+    );
     actions = controls.length > 0 ? el(doc, 'div', { class: 'actions' }, ...controls) : null;
   } else {
     const controls = [
@@ -280,6 +347,7 @@ export function renderTaskRow(
             text: '→',
           })
         : null,
+      editButton(doc),
       movable ? moveButton(doc) : null,
       deletable ? deleteButton(doc) : null,
     ].filter(Boolean);

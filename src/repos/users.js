@@ -1,4 +1,6 @@
 /** User persistence. All business rules live outside; this is a thin adapter. */
+import { asObjectId } from '../lib/objectId.js';
+
 export function createUsersRepo(collection) {
   return {
     collection,
@@ -70,6 +72,12 @@ export function createUsersRepo(collection) {
     /** Active users who opted in to the daily reminder. */
     listNotificationUsers() {
       return collection.find({ status: 'active', 'notifications.enabled': true }).toArray();
+    },
+
+    listByIds(ids) {
+      const objectIds = ids.map(asObjectId).filter(Boolean);
+      if (objectIds.length === 0) return Promise.resolve([]);
+      return collection.find({ _id: { $in: objectIds } }).toArray();
     },
 
     async setPassword(id, passwordHash, at = new Date()) {

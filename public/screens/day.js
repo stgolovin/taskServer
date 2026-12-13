@@ -107,6 +107,16 @@ export function createDayScreen({ doc, client, store, dispatch, handleUnauthoriz
     }
   }
 
+  async function editSeries(seriesId, patch) {
+    dispatch({ type: 'day/clearError' });
+    try {
+      await client.days.updateSeries(seriesId, patch);
+      await reload();
+    } catch (error) {
+      reportError(error);
+    }
+  }
+
   const dayView = createDayView(doc, {
     onProgress: (id, delta) => void mutate(() => client.days.setProgress(id, delta)),
     onSkip: (id) => void mutate(() => client.days.skip(id)),
@@ -115,6 +125,7 @@ export function createDayScreen({ doc, client, store, dispatch, handleUnauthoriz
     onStopSeriesFrom: (seriesId, date) => void mutate(() => client.days.stopSeries(seriesId, date)),
     onWeekToggle: (id, status) => void mutate(() => client.days.setWeekStatus(id, status)),
     onAdd: (date, body) => void addTask(date, body),
+    onEditSeries: (seriesId, patch) => void editSeries(seriesId, patch),
     onMove: (id, date) => void moveTask(id, date),
     onMonthToggle: () => toggleMonth(),
     onMonthStep: (step) => stepMonth(step),

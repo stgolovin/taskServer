@@ -127,6 +127,7 @@ describe('series validation', () => {
     assert.deepEqual(validateSeries(valid(), { today }), {
       title: 'почистить зубы',
       targetCount: 2,
+      reminderTime: null,
       recurrence: {
         type: 'daily',
         startDate: '2026-11-22',
@@ -136,6 +137,21 @@ describe('series validation', () => {
         maxOccurrences: null,
       },
     });
+  });
+
+  it('accepts a valid reminder time and rejects a malformed one', () => {
+    const ok = validateSeries({ title: 'x', reminderTime: '08:30', recurrence: { type: 'daily' } }, { today });
+    assert.equal(ok.reminderTime, '08:30');
+
+    for (const value of ['8:30', '24:00', '08:60', 'soon']) {
+      assert.throws(
+        () => validateSeries({ title: 'x', reminderTime: value, recurrence: { type: 'daily' } }, { today }),
+        (error) => error.details?.[0]?.field === 'reminderTime',
+      );
+    }
+
+    const cleared = validateSeries({ title: 'x', reminderTime: '', recurrence: { type: 'daily' } }, { today });
+    assert.equal(cleared.reminderTime, null);
   });
 
   it('defaults target to one and start date to today', () => {

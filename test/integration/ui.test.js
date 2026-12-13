@@ -433,6 +433,49 @@ describe('day screen', () => {
     assert.equal(doc.querySelectorAll('#day-list .task').length, 1);
   });
 
+  it('creates tasks with a reminder time', async () => {
+    const api = createFakeApi({ day: makeDay({ tasks: [] }) });
+    const { doc } = await mount({ api });
+
+    doc.getElementById('add-title').value = 'почистить зубы';
+    doc.getElementById('add-reminder').value = '08:30';
+    submit(doc, '#add-task');
+    await settle();
+
+    assert.equal(api.calls.create[0].body.reminderTime, '08:30');
+  });
+
+  it('edits a series inline from the task row', async () => {
+    const api = createFakeApi({ day: makeDay() });
+    const { doc } = await mount({ api });
+
+    doc.querySelector('[data-action="edit-request"]').click();
+    const form = doc.querySelector('form[data-edit-form]');
+    assert.ok(form, 'inline edit form must open');
+    assert.equal(form.querySelector('[name=title]').value, 'почистить зубы');
+
+    form.querySelector('[name=title]').value = 'новое имя';
+    form.querySelector('[name=target]').value = '3';
+    form.querySelector('[name=reminder]').value = '21:00';
+    fire(form, 'submit');
+    await settle();
+
+    assert.deepEqual(api.calls.updateSeries, [['s1', { title: 'новое имя', targetCount: 3, reminderTime: '21:00' }]]);
+    assert.match(doc.getElementById('day-list').textContent, /новое имя/);
+    assert.equal(doc.querySelector('form[data-edit-form]'), null);
+  });
+
+  it('cancels the inline series editor', async () => {
+    const api = createFakeApi({ day: makeDay() });
+    const { doc } = await mount({ api });
+
+    doc.querySelector('[data-action="edit-request"]').click();
+    doc.querySelector('[data-action="cancel-edit"]').click();
+
+    assert.equal(doc.querySelector('form[data-edit-form]'), null);
+    assert.equal(api.calls.updateSeries.length, 0);
+  });
+
   it('keeps days older than yesterday read-only', async () => {
     const api = createFakeApi({
       day: makeDay({ date: '2026-11-20', editable: false }),

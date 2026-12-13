@@ -1,5 +1,5 @@
 import { validateSeries } from '../domain/recurrence.js';
-import { isValidDate, weekKey } from '../domain/time.js';
+import { isValidDate, todayIn, weekKey } from '../domain/time.js';
 import { HttpError, forbidden, notFound } from '../lib/errors.js';
 
 const hex = (id) => id.toHexString?.() ?? String(id);
@@ -10,6 +10,7 @@ function toSeriesView(doc) {
     id: hex(doc._id),
     title: doc.title,
     targetCount: doc.targetCount,
+    reminderTime: doc.reminderTime ?? null,
     recurrence: doc.recurrence,
     status: doc.status,
     stoppedOn: doc.stoppedOn ?? null,
@@ -47,18 +48,31 @@ export function createSeriesService({ series, days, weeks, clock = () => new Dat
       return docs.map(toSeriesView);
     },
 
-    /** Changes apply to future materialisation; existing instances keep snapshots. */
+    /** Changes apply to future materialisation; open today/future instances follow. */
     async update(user, id, patch = {}) {
       const current = await loadOwned(user, id);
+      const now = clock();
 
       const merged = {
         title: patch.title ?? current.title,
         targetCount: patch.targetCount ?? current.targetCount,
+        reminderTime: Object.hasOwn(patch, 'reminderTime') ? patch.reminderTime : current.reminderTime,
         recurrence: { ...current.recurrence, ...(patch.recurrence ?? {}) },
       };
 
       const normalized = validateSeries(merged, { today: current.recurrence.startDate });
-      const updated = await series.update(current._id, { ...normalized, updatedAt: clock() });
+      const updated = await series.update(current._id, { ...normalized, updatedAt: now });
+
+      const textChanged = normalized.title !== current.title || normalized.targetCount !== current.targetCount;
+      if (textChanged) {
+        const today = todayIn(user.timezone ?? 'UTC', now);
+        await days.updateOpenFrom(user._id, current._id, today, {
+          title: normalized.title,
+          targetCount: normalized.targetCount,
+          at: now,
+        });
+      }
+
       return toSeriesView(updated);
     },
 

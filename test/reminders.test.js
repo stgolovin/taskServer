@@ -236,4 +236,110 @@ describe('daily reminders', { skip: skipReason }, () => {
     assert.equal(byEndpoint.get('https://push.example.com/send/alice').body, 'Незакрытых задач: 2');
     assert.equal(byEndpoint.get('https://push.example.com/send/bob').body, 'Незакрытых задач: 1');
   });
+
+  describe('per-task reminders', () => {
+    function buildTaskReminders({ sender, maxAttempts = 5 } = {}) {
+      return createReminderService({
+        users: server.users,
+        days: server.dayInstances,
+        series: server.seriesRepo,
+        subscriptions: server.pushSubscriptions,
+        reminders: server.pushReminders,
+        sender,
+        materialize: (user, date) => server.dayService.materialize(user, date, date),
+        now: server.clock.now,
+        maxAttempts,
+      });
+    }
+
+    async function seedSeries(user, options = {}) {
+      return server.seedSeries(user, {
+        title: 'почистить зубы',
+        recurrence: { type: 'daily', startDate: '2026-11-01' },
+        ...options,
+      });
+    }
+
+    it('materialises the local day and sends a per-task reminder without the daily summary', async () => {
+      const user = await seedUser('alice', { enabled: false, summaryTime: '09:00' });
+      const series = await seedSeries(user, { reminderTime: '08:30' });
+      await seedDevice(user);
+
+      const sender = createSender();
+      const summary = await buildTaskReminders({ sender }).runOnce();
+
+      assert.equal(summary.users, 1);
+      assert.equal(summary.due, 1);
+      assert.equal(summary.sent, 1);
+      assert.equal(sender.calls.length, 1);
+      assert.deepEqual(sender.calls[0].payload, {
+        title: 'Задачи',
+        body: '«почистить зубы» — ещё не выполнено',
+        url: `/day/${DATE}`,
+        tag: `task-${String(series._id)}-${DATE}`,
+      });
+
+      const instance = await server.dayInstances.findBySeriesDate(user._id, series._id, DATE);
+      assert.equal(instance.status, 'open', 'worker materialises the local day');
+
+      const log = await server.pushReminders.find(user._id, DATE, `task:${String(series._id)}`);
+      assert.equal(log.status, 'sent');
+    });
+
+    it('waits for the task time and does not repeat on the same day', async () => {
+      const user = await seedUser('alice', { enabled: false, summaryTime: '09:00' });
+      await seedSeries(user, { reminderTime: '08:30' });
+      await seedDevice(user);
+      server.clock.set('2026-12-03T08:00:00.000Z');
+
+      const sender = createSender();
+      const service = buildTaskReminders({ sender });
+      assert.equal((await service.runOnce()).due, 0);
+      assert.equal(sender.calls.length, 0);
+
+      server.clock.set('2026-12-03T08:30:00.000Z');
+      await service.runOnce();
+      const second = await service.runOnce();
+
+      assert.equal(sender.calls.length, 1);
+      assert.equal(second.skipped, 1);
+    });
+
+    it('does not remind about a closed or skipped occurrence', async () => {
+      const user = await seedUser('alice', { enabled: false, summaryTime: '09:00' });
+      const closedSeries = await seedSeries(user, { reminderTime: '08:30', title: 'закрыто' });
+      const skippedSeries = await seedSeries(user, { reminderTime: '08:30', title: 'пропущено' });
+      await server.seedDayInstance(user, closedSeries._id, { date: DATE, status: 'closed' });
+      await server.seedDayInstance(user, skippedSeries._id, { date: DATE, status: 'skipped' });
+      await seedDevice(user);
+
+      const sender = createSender();
+      await buildTaskReminders({ sender }).runOnce();
+
+      assert.equal(sender.calls.length, 0);
+      assert.equal(
+        (await server.pushReminders.find(user._id, DATE, `task:${String(closedSeries._id)}`)).status,
+        'closed',
+      );
+      assert.equal(
+        (await server.pushReminders.find(user._id, DATE, `task:${String(skippedSeries._id)}`)).status,
+        'skipped',
+      );
+    });
+
+    it('records a task reminder without subscriptions', async () => {
+      const user = await seedUser('alice', { enabled: false, summaryTime: '09:00' });
+      const series = await seedSeries(user, { reminderTime: '08:30' });
+
+      const sender = createSender();
+      const summary = await buildTaskReminders({ sender }).runOnce();
+
+      assert.equal(sender.calls.length, 0);
+      assert.equal(summary.skipped, 1);
+      assert.equal(
+        (await server.pushReminders.find(user._id, DATE, `task:${String(series._id)}`)).status,
+        'no_subscriptions',
+      );
+    });
+  });
 });

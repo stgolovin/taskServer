@@ -39,6 +39,8 @@ export function createDayView(doc, handlers = {}) {
   let deleteTaskId = null;
   let movingTaskId = null;
   let moveError = null;
+  let editingTaskId = null;
+  let editError = null;
   let lastDate = null;
   let lastClosed = null;
   let sealTimer = null;
@@ -128,6 +130,11 @@ export function createDayView(doc, handlers = {}) {
       placeholder: 'N повторов',
       'aria-label': 'Число повторов',
     });
+    const reminder = el(doc, 'input', {
+      id: 'add-reminder',
+      type: 'time',
+      'aria-label': 'Время напоминания',
+    });
 
     const weekdayField = el(
       doc,
@@ -144,6 +151,7 @@ export function createDayView(doc, handlers = {}) {
       interval,
       'дней',
     );
+    const reminderField = el(doc, 'label', { class: 'form-field' }, 'Напомнить в', reminder);
     const endField = el(
       doc,
       'fieldset',
@@ -169,6 +177,7 @@ export function createDayView(doc, handlers = {}) {
       el(doc, 'label', { class: 'form-field' }, 'Повторение', repeat),
       weekdayField,
       intervalField,
+      reminderField,
       endField,
       formError,
       el(doc, 'button', {
@@ -205,6 +214,7 @@ export function createDayView(doc, handlers = {}) {
       };
       if (repeat.value === 'weekly') body.recurrence.weekday = Number(weekday.value);
       if (repeat.value === 'every_n_days') body.recurrence.intervalDays = Number(interval.value);
+      if (reminder.value) body.reminderTime = reminder.value;
       if (endDate.value) body.recurrence.endDate = endDate.value;
       if (endCount.value) body.recurrence.maxOccurrences = Number(endCount.value);
       handlers.onAdd?.(date, body);
@@ -267,6 +277,8 @@ export function createDayView(doc, handlers = {}) {
       deleteTaskId = null;
       movingTaskId = null;
       moveError = null;
+      editingTaskId = null;
+      editError = null;
       lastClosed = state.loading ? null : closedNow;
       if (seal) {
         seal.hidden = true;
@@ -331,6 +343,8 @@ export function createDayView(doc, handlers = {}) {
           deletingTaskId: deleteTaskId,
           movingTaskId,
           moveError,
+          editingTaskId,
+          editError,
           today,
           todayDate: state.today,
           movable: task.status === 'open' && (today || future),
@@ -356,6 +370,24 @@ export function createDayView(doc, handlers = {}) {
       movingTaskId = taskId;
       moveError = null;
       deleteTaskId = null;
+      editingTaskId = null;
+      render(lastState);
+      return;
+    }
+
+    if (button.dataset.action === 'edit-request') {
+      editingTaskId = taskId;
+      editError = null;
+      movingTaskId = null;
+      moveError = null;
+      deleteTaskId = null;
+      render(lastState);
+      return;
+    }
+
+    if (button.dataset.action === 'cancel-edit') {
+      editingTaskId = null;
+      editError = null;
       render(lastState);
       return;
     }
@@ -370,6 +402,7 @@ export function createDayView(doc, handlers = {}) {
     if (button.dataset.action === 'delete-request') {
       deleteTaskId = taskId;
       movingTaskId = null;
+      editingTaskId = null;
       render(lastState);
       return;
     }
@@ -430,6 +463,23 @@ export function createDayView(doc, handlers = {}) {
   });
 
   list.addEventListener('submit', (event) => {
+    const editForm = event.target.closest?.('form[data-edit-form]');
+    if (editForm) {
+      event.preventDefault();
+      const title = editForm.querySelector('[name=title]')?.value.trim();
+      if (!title) {
+        editError = 'Укажите название';
+        render(lastState);
+        return;
+      }
+      const targetCount = Number(editForm.querySelector('[name=target]')?.value) || 1;
+      const reminderTime = editForm.querySelector('[name=reminder]')?.value || null;
+      editingTaskId = null;
+      editError = null;
+      handlers.onEditSeries?.(editForm.dataset.seriesId, { title, targetCount, reminderTime });
+      return;
+    }
+
     const form = event.target.closest?.('form[data-move-form]');
     if (!form) return;
     event.preventDefault();

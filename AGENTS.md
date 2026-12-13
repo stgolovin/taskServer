@@ -17,7 +17,8 @@
 8. [docs/plan-pwa-push.md](docs/plan-pwa-push.md) — PWA и Web Push для iOS (реализовано 2026-12-03; доставка проверена на iPhone и Apple Watch 2026-12-12).
 9. [docs/plan-dashboard.md](docs/plan-dashboard.md) — месячная сетка и дашборд статистики.
 10. [docs/plan-move-task.md](docs/plan-move-task.md) — перенос одного вхождения задания.
-11. [docs/test-audit.md](docs/test-audit.md) — история аудита тестов.
+11. [docs/plan-habits.md](docs/plan-habits.md) — напоминания по заданиям, гибкие расписания, статистика по заданиям, группы, быстрые победы (запланировано, по мотивам Grit).
+12. [docs/test-audit.md](docs/test-audit.md) — история аудита тестов.
 
 Планы — это **журнал принятых решений**, а не черновики. Не переписывай историю; добавляй статус/новый раздел.
 Если задача противоречит плану — спроси пользователя, а не выбирай молча.

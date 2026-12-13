@@ -4,11 +4,17 @@ import { dayKey, minutesInDay } from '../domain/time.js';
 const DAILY = 'daily';
 const DEFAULT_MAX_ATTEMPTS = 5;
 
+/** A reminder still has work to do when it was never sent or a retry is allowed. */
+function isPending(existing, maxAttempts) {
+  if (!existing) return true;
+  return existing.status === 'failed' && (existing.attempts ?? 0) < maxAttempts;
+}
+
 /**
- * One pass over users with notifications enabled: find those whose local
- * summary time has come, send one neutral summary of open tasks, and record
- * the result so the same local day is never reminded twice (unless a
- * transient delivery failure is still retryable).
+ * Reminder worker: one pass over users with notifications. Sends the daily
+ * summary at the user's local time and, separately, a per-task reminder for
+ * every active series that has `reminderTime`. The worker materialises the
+ * user's local day first, so lazy materialisation does not hide reminders.
  */
 export function createReminderService({
   users,
@@ -16,6 +22,8 @@ export function createReminderService({
   subscriptions,
   reminders,
   sender,
+  series = null,
+  materialize = null,
   now = () => new Date(),
   maxAttempts = DEFAULT_MAX_ATTEMPTS,
   logger = null,
@@ -29,13 +37,22 @@ export function createReminderService({
     };
   }
 
-  async function deliver(user, date, openCount, existing, summary, instant) {
+  function payloadForTask(date, title, seriesId) {
+    return {
+      title: 'Задачи',
+      body: `«${title}» — ещё не выполнено`,
+      url: `/day/${date}`,
+      tag: `task-${String(seriesId)}-${date}`,
+    };
+  }
+
+  async function deliver(user, date, type, payload, existing, summary, instant) {
     const devices = await subscriptions.listForUser(user._id);
     if (devices.length === 0) {
       await reminders.markStatus({
         userId: user._id,
         date,
-        type: DAILY,
+        type,
         status: 'no_subscriptions',
         attempts: existing?.attempts ?? 0,
         at: instant,
@@ -44,7 +61,6 @@ export function createReminderService({
       return;
     }
 
-    const payload = payloadFor(date, openCount);
     let delivered = 0;
 
     for (const device of devices) {
@@ -58,6 +74,7 @@ export function createReminderService({
         logger?.warn('push delivery failed', {
           userId: String(user._id),
           date,
+          type,
           statusCode: result.statusCode,
         });
       }
@@ -68,7 +85,7 @@ export function createReminderService({
     await reminders.markStatus({
       userId: user._id,
       date,
-      type: DAILY,
+      type,
       status,
       attempts,
       sentAt: delivered > 0 ? instant : null,
@@ -79,41 +96,126 @@ export function createReminderService({
     else summary.failed += 1;
   }
 
+  async function handleDaily(user, date, existing, summary, instant) {
+    if (existing && !isPending(existing, maxAttempts)) {
+      summary.skipped += 1;
+      return;
+    }
+
+    const openCount = await days.countOpen(user._id, date);
+    if (openCount === 0) {
+      await reminders.markStatus({
+        userId: user._id,
+        date,
+        type: DAILY,
+        status: 'empty',
+        attempts: existing?.attempts ?? 0,
+        at: instant,
+      });
+      summary.skipped += 1;
+      return;
+    }
+
+    await deliver(user, date, DAILY, payloadFor(date, openCount), existing, summary, instant);
+  }
+
+  async function handleTask(user, date, seriesDoc, existing, summary, instant) {
+    const type = `task:${String(seriesDoc._id)}`;
+    if (existing && !isPending(existing, maxAttempts)) {
+      summary.skipped += 1;
+      return;
+    }
+
+    const instance = await days.findBySeriesDate(user._id, seriesDoc._id, date);
+    if (!instance || instance.status === 'deleted') {
+      await reminders.markStatus({
+        userId: user._id,
+        date,
+        type,
+        status: 'empty',
+        attempts: existing?.attempts ?? 0,
+        at: instant,
+      });
+      summary.skipped += 1;
+      return;
+    }
+
+    if (instance.status !== 'open') {
+      await reminders.markStatus({
+        userId: user._id,
+        date,
+        type,
+        status: instance.status === 'closed' ? 'closed' : 'skipped',
+        attempts: existing?.attempts ?? 0,
+        at: instant,
+      });
+      summary.skipped += 1;
+      return;
+    }
+
+    await deliver(user, date, type, payloadForTask(date, seriesDoc.title, seriesDoc._id), existing, summary, instant);
+  }
+
   async function runOnce(instant = now()) {
     const summary = { users: 0, due: 0, sent: 0, skipped: 0, failed: 0, gone: 0 };
-    const candidates = await users.listNotificationUsers();
+
+    const dailyUsers = await users.listNotificationUsers();
+    const dailyIds = new Set(dailyUsers.map((user) => String(user._id)));
+
+    const reminderSeries = series ? await series.findWithReminders() : [];
+    const seriesByUser = new Map();
+    for (const doc of reminderSeries) {
+      const key = String(doc.userId);
+      const list = seriesByUser.get(key) ?? [];
+      list.push(doc);
+      seriesByUser.set(key, list);
+    }
+
+    const extraIds = [...seriesByUser.keys()].filter((id) => !dailyIds.has(id));
+    const extraUsers =
+      extraIds.length > 0 && typeof users.listByIds === 'function' ? await users.listByIds(extraIds) : [];
+    const candidates = [...dailyUsers, ...extraUsers.filter((user) => user.status === 'active')];
     summary.users = candidates.length;
 
     for (const user of candidates) {
       const settings = normalizeNotificationSettings(user.notifications);
       const timeZone = user.timezone ?? 'UTC';
       const date = dayKey(instant, timeZone);
+      const minutes = minutesInDay(instant, timeZone);
 
-      if (minutesInDay(instant, timeZone) < timeToMinutes(settings.summaryTime)) continue;
+      const dailyDue = settings.enabled && minutes >= timeToMinutes(settings.summaryTime);
+      const userSeries = seriesByUser.get(String(user._id)) ?? [];
+      const dueSeries = userSeries.filter((doc) => {
+        const at = timeToMinutes(doc.reminderTime);
+        return at !== null && minutes >= at;
+      });
+
+      if (!dailyDue && dueSeries.length === 0) continue;
       summary.due += 1;
 
-      const existing = await reminders.find(user._id, date, DAILY);
-      const retryable = existing?.status === 'failed' && (existing.attempts ?? 0) < maxAttempts;
-      if (existing && !retryable) {
-        summary.skipped += 1;
-        continue;
+      const dailyExisting = dailyDue ? await reminders.find(user._id, date, DAILY) : null;
+      const taskEntries = [];
+      for (const doc of dueSeries) {
+        const type = `task:${String(doc._id)}`;
+        taskEntries.push({ doc, type, existing: await reminders.find(user._id, date, type) });
       }
 
-      const openCount = await days.countOpen(user._id, date);
-      if (openCount === 0) {
-        await reminders.markStatus({
-          userId: user._id,
-          date,
-          type: DAILY,
-          status: 'empty',
-          attempts: existing?.attempts ?? 0,
-          at: instant,
-        });
-        summary.skipped += 1;
-        continue;
+      const needsMaterialize =
+        (dailyDue && isPending(dailyExisting, maxAttempts)) ||
+        taskEntries.some((entry) => isPending(entry.existing, maxAttempts));
+
+      if (needsMaterialize && materialize) {
+        try {
+          await materialize(user, date);
+        } catch (error) {
+          logger?.error('reminder materialisation failed', { err: error, userId: String(user._id), date });
+        }
       }
 
-      await deliver(user, date, openCount, existing, summary, instant);
+      if (dailyDue) await handleDaily(user, date, dailyExisting, summary, instant);
+      for (const entry of taskEntries) {
+        await handleTask(user, date, entry.doc, entry.existing, summary, instant);
+      }
     }
 
     return summary;

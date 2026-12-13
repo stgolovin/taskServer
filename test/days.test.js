@@ -281,7 +281,7 @@ describe('days API', { skip: skipReason }, () => {
     assert.equal(invalid.body.error.code, 'invalid_date');
   });
 
-  it('applies series edits to future days only', async () => {
+  it('applies series edits to open today/future instances, keeping closed snapshots', async () => {
     await createUser('alice');
     const agent = await login('alice');
 
@@ -290,15 +290,59 @@ describe('days API', { skip: skipReason }, () => {
       .send({ title: 'старое имя', recurrence: { type: 'daily' } })
       .expect(201);
 
-    await agent.get('/api/days/2026-11-22').expect(200);
+    const day = await agent.get('/api/days/2026-11-22').expect(200);
+    await agent.patch(`/api/instances/${day.body.data.tasks[0].id}`).send({ delta: 1 }).expect(200);
+    await agent.get('/api/days/2026-11-23').expect(200);
 
     await agent.patch(`/api/series/${created.body.data.id}`).send({ title: 'новое имя' }).expect(200);
 
     const today = await agent.get('/api/days/2026-11-22').expect(200);
-    assert.equal(today.body.data.tasks[0].title, 'старое имя', 'snapshot stays');
+    assert.equal(today.body.data.tasks[0].title, 'старое имя', 'closed snapshot stays');
 
     const tomorrow = await agent.get('/api/days/2026-11-23').expect(200);
-    assert.equal(tomorrow.body.data.tasks[0].title, 'новое имя', 'future uses the new title');
+    assert.equal(tomorrow.body.data.tasks[0].title, 'новое имя', 'open future follows the series');
+  });
+
+  it('creates a series with a reminder time and exposes it on the day', async () => {
+    await createUser('alice');
+    const agent = await login('alice');
+
+    const created = await agent
+      .post('/api/days/2026-11-22/tasks')
+      .send({ title: 'почистить зубы', reminderTime: '08:30', recurrence: { type: 'daily' } })
+      .expect(201);
+    assert.equal(created.body.data.reminderTime, '08:30');
+
+    const day = await agent.get('/api/days/2026-11-22').expect(200);
+    assert.equal(day.body.data.tasks[0].reminderTime, '08:30');
+
+    const list = await agent.get('/api/series').expect(200);
+    assert.equal(list.body.data[0].reminderTime, '08:30');
+  });
+
+  it('validates and clears the reminder time', async () => {
+    await createUser('alice');
+    const agent = await login('alice');
+
+    const invalid = await agent
+      .post('/api/days/2026-11-22/tasks')
+      .send({ title: 'x', reminderTime: '8:30', recurrence: { type: 'daily' } })
+      .expect(400);
+    assert.equal(invalid.body.error.details[0].field, 'reminderTime');
+
+    const created = await agent
+      .post('/api/days/2026-11-22/tasks')
+      .send({ title: 'x', reminderTime: '08:30', recurrence: { type: 'daily' } })
+      .expect(201);
+
+    const updated = await agent
+      .patch(`/api/series/${created.body.data.id}`)
+      .send({ reminderTime: '21:00' })
+      .expect(200);
+    assert.equal(updated.body.data.reminderTime, '21:00');
+
+    const cleared = await agent.patch(`/api/series/${created.body.data.id}`).send({ reminderTime: null }).expect(200);
+    assert.equal(cleared.body.data.reminderTime, null);
   });
 
   it('stops a series from today, keeping the past', async () => {

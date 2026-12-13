@@ -1808,6 +1808,32 @@ input[type='time']:focus {
   }
 }
 
+/* ---------- inline series editor ---------- */
+.edit-form {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+  padding-top: 0.35rem;
+}
+
+.edit-form .form-field input {
+  font-size: 0.9rem;
+}
+
+.edit-form .form-error {
+  flex-basis: 100%;
+  margin: 0.2rem 0 0;
+}
+
+@media (max-width: 34rem) {
+  .edit-form .form-field input {
+    min-height: var(--tap);
+    font-size: var(--control-font);
+  }
+}
+
 /* ---------- notifications ---------- */
 .checkbox-row {
   display: flex;

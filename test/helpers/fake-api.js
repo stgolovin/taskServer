@@ -169,6 +169,7 @@ export function createFakeApi({
     weekToggle: [],
     stopSeries: [],
     stopSeriesFrom: [],
+    updateSeries: [],
     deleteInstance: [],
     move: [],
     adminList: 0,
@@ -354,6 +355,18 @@ export function createFakeApi({
         }
         recompute(state.day);
         return null;
+      },
+      async updateSeries(id, patch) {
+        calls.updateSeries.push([id, patch]);
+        if (failures.updateSeries) throw failures.updateSeries;
+        const task = state.day.tasks.find((item) => item.seriesId === id);
+        if (task) {
+          if (patch.title !== undefined) task.title = patch.title;
+          if (patch.targetCount !== undefined) task.targetCount = patch.targetCount;
+          if (patch.reminderTime !== undefined) task.reminderTime = patch.reminderTime;
+        }
+        recompute(state.day);
+        return { id, ...patch };
       },
       async move(id, date) {
         calls.move.push([id, date]);

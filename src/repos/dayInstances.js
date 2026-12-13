@@ -102,6 +102,24 @@ export function createDayInstancesRepo(collection) {
       return collection.findOneAndUpdate({ _id }, { $set: set }, { returnDocument: 'after' });
     },
 
+    /**
+     * Series edits apply to open instances from `fromDate` on: the current and
+     * future days evolve with the series, closed/past snapshots stay untouched.
+     */
+    updateOpenFrom(userId, seriesId, fromDate, { title, targetCount, at = new Date() }) {
+      return collection.updateMany({ userId, seriesId, date: { $gte: fromDate }, status: 'open' }, [
+        { $set: { title, targetCount, progress: { $min: ['$progress', targetCount] }, updatedAt: at } },
+        {
+          $set: {
+            status: { $cond: [{ $gte: ['$progress', '$targetCount'] }, 'closed', 'open'] },
+            closedAt: {
+              $cond: [{ $gte: ['$progress', '$targetCount'] }, { $ifNull: ['$closedAt', at] }, null],
+            },
+          },
+        },
+      ]);
+    },
+
     async markDeleted(id, userId, at = new Date()) {
       const _id = asObjectId(id);
       if (!_id) return null;

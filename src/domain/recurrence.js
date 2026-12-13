@@ -1,4 +1,5 @@
 import { HttpError } from '../lib/errors.js';
+import { isValidTimeOfDay } from './notifications.js';
 import { addDays, daysBetween, isValidDate, startOfWeek, weekKey, weekStart, weekdayOf } from './time.js';
 
 const RECURRENCE_TYPES = Object.freeze(['once', 'daily', 'weekly', 'every_n_days', 'weekly_flexible']);
@@ -128,6 +129,15 @@ export function validateSeries(input, { today } = {}) {
     details.push({ field: 'targetCount', message: `Цель: целое число от ${TARGET_MIN} до ${TARGET_MAX}` });
   }
 
+  let reminderTime = null;
+  if (input.reminderTime !== undefined && input.reminderTime !== null && input.reminderTime !== '') {
+    if (!isValidTimeOfDay(input.reminderTime)) {
+      details.push({ field: 'reminderTime', message: 'Время напоминания в формате HH:MM' });
+    } else {
+      reminderTime = input.reminderTime;
+    }
+  }
+
   const rule = input.recurrence;
   const normalized = {
     type: null,
@@ -201,5 +211,5 @@ export function validateSeries(input, { today } = {}) {
 
   if (details.length) throw invalid(details);
 
-  return { title, targetCount, recurrence: normalized };
+  return { title, targetCount, reminderTime, recurrence: normalized };
 }

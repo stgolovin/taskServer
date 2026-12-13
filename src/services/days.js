@@ -25,7 +25,7 @@ function summarize(instances) {
   return { total, closed, skipped, open: total - closed - skipped };
 }
 
-function toTaskView(instance, recurrenceType = null) {
+function toTaskView(instance, { recurrenceType = null, reminderTime = null } = {}) {
   return {
     id: hex(instance._id),
     seriesId: String(instance.seriesId),
@@ -35,6 +35,7 @@ function toTaskView(instance, recurrenceType = null) {
     targetCount: instance.targetCount,
     status: instance.status,
     recurrenceType,
+    reminderTime,
     completedAt: iso(instance.closedAt),
   };
 }
@@ -137,7 +138,12 @@ export function createDayService({
     ]);
 
     const seriesDocs = await series.findByIds([...new Set(instances.map((instance) => String(instance.seriesId)))]);
-    const recurrenceBySeries = new Map(seriesDocs.map((doc) => [String(doc._id), doc.recurrence?.type ?? null]));
+    const metaBySeries = new Map(
+      seriesDocs.map((doc) => [
+        String(doc._id),
+        { recurrenceType: doc.recurrence?.type ?? null, reminderTime: doc.reminderTime ?? null },
+      ]),
+    );
 
     const summary = summarize(instances);
     const today = todayFor(user);
@@ -146,7 +152,7 @@ export function createDayService({
       date,
       today,
       editable: isEditableDate(date, today),
-      tasks: instances.map((instance) => toTaskView(instance, recurrenceBySeries.get(String(instance.seriesId)))),
+      tasks: instances.map((instance) => toTaskView(instance, metaBySeries.get(String(instance.seriesId)) ?? {})),
       weeklyGoals: weekGoals.map(toWeekView),
       summary,
       isClosed: summary.total > 0 && summary.open === 0,
@@ -354,7 +360,7 @@ export function createDayService({
     }
 
     await record(moved, 'moved', { from: instance.date, to: date });
-    return toTaskView(moved, seriesDoc?.recurrence?.type ?? null);
+    return toTaskView(moved, { recurrenceType: seriesDoc?.recurrence?.type ?? null });
   }
 
   async function deleteInstance(user, instanceId) {

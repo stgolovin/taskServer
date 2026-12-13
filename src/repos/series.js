@@ -9,6 +9,7 @@ export function createSeriesRepo(collection) {
       await collection.createIndex({ userId: 1, status: 1 });
       await collection.createIndex({ userId: 1, 'recurrence.startDate': 1 });
       await collection.createIndex({ userId: 1, createdAt: -1 });
+      await collection.createIndex({ status: 1, reminderTime: 1 });
     },
 
     async insert(doc) {
@@ -43,6 +44,11 @@ export function createSeriesRepo(collection) {
 
     activeForUser(userId) {
       return collection.find({ userId, status: 'active' }).toArray();
+    },
+
+    /** Active series with a per-task reminder time — the worker's candidate list. */
+    findWithReminders() {
+      return collection.find({ status: 'active', reminderTime: { $ne: null } }).toArray();
     },
 
     async update(id, set) {

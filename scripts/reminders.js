@@ -4,7 +4,10 @@ import { createLogger } from '../src/lib/logger.js';
 import { createDayInstancesRepo } from '../src/repos/dayInstances.js';
 import { createPushSubscriptionsRepo } from '../src/repos/pushSubscriptions.js';
 import { createRemindersRepo } from '../src/repos/reminders.js';
+import { createSeriesRepo } from '../src/repos/series.js';
 import { createUsersRepo } from '../src/repos/users.js';
+import { createWeekInstancesRepo } from '../src/repos/weekInstances.js';
+import { createDayService } from '../src/services/days.js';
 import { createPushSender } from '../src/services/pushSender.js';
 import { createReminderService } from '../src/services/reminders.js';
 
@@ -31,20 +34,28 @@ async function main() {
 
   const users = createUsersRepo(db.collection('users'));
   const days = createDayInstancesRepo(db.collection('day_instances'));
+  const weeks = createWeekInstancesRepo(db.collection('week_instances'));
+  const series = createSeriesRepo(db.collection('task_series'));
   const subscriptions = createPushSubscriptionsRepo(db.collection('push_subscriptions'));
   const reminders = createRemindersRepo(db.collection('push_reminders'));
   await Promise.all([
     users.ensureIndexes(),
     days.ensureIndexes(),
+    weeks.ensureIndexes(),
+    series.ensureIndexes(),
     subscriptions.ensureIndexes(),
     reminders.ensureIndexes(),
   ]);
 
+  const dayService = createDayService({ series, days, weeks });
+
   const service = createReminderService({
     users,
     days,
+    series,
     subscriptions,
     reminders,
+    materialize: (user, date) => dayService.materialize(user, date, date),
     sender: createPushSender({ vapid: config.vapid }),
     logger,
   });

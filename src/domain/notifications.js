@@ -9,8 +9,12 @@ export function normalizeNotificationSettings(value) {
   return { enabled, summaryTime };
 }
 
-export function isValidSummaryTime(value) {
+export function isValidTimeOfDay(value) {
   return typeof value === 'string' && TIME_RE.test(value);
+}
+
+export function isValidSummaryTime(value) {
+  return isValidTimeOfDay(value);
 }
 
 export function timeToMinutes(value) {
