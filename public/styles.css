@@ -1049,6 +1049,64 @@ input[type='password']:focus-visible {
   color: var(--muted);
 }
 
+.add-form .weekday-field {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.add-form .weekday-field legend {
+  padding: 0;
+  font-size: 0.6rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.weekday-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.weekday-chip {
+  min-width: 2.1rem;
+  min-height: 2.1rem;
+  padding: 0.2rem 0.35rem;
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 1px;
+  cursor: pointer;
+  transition:
+    color var(--ease),
+    border-color var(--ease);
+}
+
+.weekday-chip:hover,
+.weekday-chip[aria-pressed='true'] {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
+.weekday-chip:focus-visible {
+  outline: 1px solid var(--seal);
+  outline-offset: 1px;
+}
+
+@media (max-width: 34rem) {
+  .weekday-chip {
+    min-width: var(--tap);
+    min-height: var(--tap);
+    font-size: var(--control-font);
+  }
+}
+
 .add-form .btn {
   margin-bottom: 0.1rem;
 }

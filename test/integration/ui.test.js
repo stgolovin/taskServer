@@ -444,6 +444,63 @@ describe('day screen', () => {
     assert.equal(doc.querySelectorAll('#day-list .task').length, 1);
   });
 
+  it('creates a multi-weekday series from the chips', async () => {
+    const api = createFakeApi({ day: makeDay({ tasks: [] }) });
+    const { doc } = await mount({ api });
+
+    doc.getElementById('add-title').value = 'спорт';
+    const repeat = doc.getElementById('add-repeat');
+    repeat.value = 'weekly';
+    fire(repeat, 'change');
+
+    const chips = doc.querySelectorAll('.weekday-chip');
+    assert.equal(chips.length, 7);
+    assert.equal(chips[6].getAttribute('aria-pressed'), 'true'); // 2026-11-22 is Sunday
+    chips[6].click();
+    chips[0].click();
+    chips[2].click();
+    submit(doc, '#add-task');
+    await settle();
+
+    assert.deepEqual(api.calls.create[0].body.recurrence, { type: 'weekly_days', weekdays: [0, 2] });
+  });
+
+  it('keeps the legacy weekly type for a single selected weekday', async () => {
+    const api = createFakeApi({ day: makeDay({ tasks: [] }) });
+    const { doc } = await mount({ api });
+
+    doc.getElementById('add-title').value = 'бассейн';
+    const repeat = doc.getElementById('add-repeat');
+    repeat.value = 'weekly';
+    fire(repeat, 'change');
+
+    const chips = doc.querySelectorAll('.weekday-chip');
+    chips[6].click();
+    chips[0].click();
+    submit(doc, '#add-task');
+    await settle();
+
+    assert.deepEqual(api.calls.create[0].body.recurrence, { type: 'weekly', weekday: 0 });
+  });
+
+  it('requires at least one weekday for a weekly series', async () => {
+    const api = createFakeApi({ day: makeDay({ tasks: [] }) });
+    const { doc } = await mount({ api });
+
+    const repeat = doc.getElementById('add-repeat');
+    repeat.value = 'weekly';
+    fire(repeat, 'change');
+    for (const chip of doc.querySelectorAll('.weekday-chip')) {
+      if (chip.getAttribute('aria-pressed') === 'true') chip.click();
+    }
+    submit(doc, '#add-task');
+    await settle();
+
+    assert.equal(api.calls.create.length, 0);
+    assert.equal(doc.getElementById('add-task-error').hidden, false);
+    assert.match(doc.getElementById('add-task-error').textContent, /день недели/);
+  });
+
   it('creates tasks with a normalised reminder time', async () => {
     const api = createFakeApi({ day: makeDay({ tasks: [] }) });
     const { doc } = await mount({ api });

@@ -49,6 +49,22 @@ test('password fields fill the settings form width on mobile', async ({ page }) 
   await expectNoHorizontalOverflow(page);
 });
 
+test('weekday chips are 44px tap targets and toggle on mobile', async ({ page }) => {
+  test.skip(test.info().project.name === DESKTOP, 'mobile requirement');
+  await openAddForm(page);
+  await page.locator('#add-repeat').selectOption('weekly');
+
+  const chips = page.locator('.weekday-chip');
+  await expect(chips).toHaveCount(7);
+  for (const chip of await chips.all()) await expectTapTarget(chip);
+
+  const monday = chips.first();
+  await expect(monday).toHaveAttribute('aria-pressed', 'false');
+  await monday.click();
+  await expect(monday).toHaveAttribute('aria-pressed', 'true');
+  await expectNoHorizontalOverflow(page);
+});
+
 test('mobile form labels are at least 12px', async ({ page }) => {
   test.skip(test.info().project.name === DESKTOP, 'mobile requirement');
   await openAddForm(page);

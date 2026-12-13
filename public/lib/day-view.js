@@ -1,4 +1,5 @@
 import { capitalizeDay, dayStateText, renderTaskRow, renderWeekStrip, renderWeeklyGoalRow } from './day-render.js';
+import { weekdayOf } from './dates.js';
 import { renderMonthPanel } from './month-view.js';
 import { el } from './dom.js';
 import { normalizeReminderInput, parseReminderTime } from './reminder-time.js';
@@ -6,12 +7,13 @@ import { normalizeReminderInput, parseReminderTime } from './reminder-time.js';
 const REPEAT_OPTIONS = [
   ['once', 'один раз'],
   ['daily', 'каждый день'],
-  ['weekly', 'каждую неделю'],
+  ['weekly', 'дни недели'],
   ['every_n_days', 'каждые N дней'],
   ['weekly_flexible', 'раз в неделю'],
 ];
 
 const WEEKDAYS = ['понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота', 'воскресенье'];
+const SHORT_WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
 function option(doc, value, label) {
   return el(doc, 'option', { value, text: label });
@@ -123,12 +125,23 @@ export function createDayView(doc, handlers = {}) {
       ...REPEAT_OPTIONS.map(([value, label]) => option(doc, value, label)),
     );
 
-    const weekday = el(
-      doc,
-      'select',
-      { id: 'add-weekday', 'aria-label': 'День недели' },
-      ...WEEKDAYS.map((label, index) => option(doc, String(index), label)),
+    const weekdayButtons = WEEKDAYS.map((label, index) =>
+      el(doc, 'button', {
+        type: 'button',
+        class: 'weekday-chip',
+        'data-weekday': String(index),
+        'aria-label': label,
+        title: label,
+        'aria-pressed': 'false',
+        text: SHORT_WEEKDAYS[index],
+      }),
     );
+    weekdayButtons[weekdayOf(date)].setAttribute('aria-pressed', 'true');
+    for (const button of weekdayButtons) {
+      button.addEventListener('click', () => {
+        button.setAttribute('aria-pressed', button.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+      });
+    }
 
     const interval = el(doc, 'input', {
       id: 'add-interval',
@@ -161,12 +174,12 @@ export function createDayView(doc, handlers = {}) {
     });
     normalizeReminderInput(reminder);
 
-    const weekdayField = el(
+    const weekdaysField = el(
       doc,
-      'label',
-      { class: 'form-field', dataset: { field: 'weekly' } },
-      'День недели',
-      weekday,
+      'fieldset',
+      { class: 'form-field weekday-field', dataset: { field: 'weekly' } },
+      el(doc, 'legend', { text: 'Дни недели' }),
+      el(doc, 'div', { class: 'weekday-chips' }, ...weekdayButtons),
     );
     const intervalField = el(
       doc,
@@ -200,7 +213,7 @@ export function createDayView(doc, handlers = {}) {
       el(doc, 'label', { class: 'form-field grow' }, 'Задание', titleInput),
       el(doc, 'label', { class: 'form-field small-field' }, 'Цель', target),
       el(doc, 'label', { class: 'form-field' }, 'Повторение', repeat),
-      weekdayField,
+      weekdaysField,
       intervalField,
       reminderField,
       endField,
@@ -215,7 +228,7 @@ export function createDayView(doc, handlers = {}) {
 
     function syncFields() {
       const type = repeat.value;
-      weekdayField.hidden = type !== 'weekly';
+      weekdaysField.hidden = type !== 'weekly';
       intervalField.hidden = type !== 'every_n_days';
       endField.hidden = type === 'once';
     }
@@ -244,7 +257,23 @@ export function createDayView(doc, handlers = {}) {
         targetCount: Number(target.value) || 1,
         recurrence: { type: repeat.value },
       };
-      if (repeat.value === 'weekly') body.recurrence.weekday = Number(weekday.value);
+      if (repeat.value === 'weekly') {
+        const days = weekdayButtons
+          .map((button, index) => (button.getAttribute('aria-pressed') === 'true' ? index : null))
+          .filter((day) => day !== null);
+        if (days.length === 0) {
+          formError.textContent = 'Выберите хотя бы один день недели';
+          formError.hidden = false;
+          return;
+        }
+        if (days.length === 1) {
+          body.recurrence.type = 'weekly';
+          body.recurrence.weekday = days[0];
+        } else {
+          body.recurrence.type = 'weekly_days';
+          body.recurrence.weekdays = days;
+        }
+      }
       if (repeat.value === 'every_n_days') body.recurrence.intervalDays = Number(interval.value);
       if (parsedReminder.value) body.reminderTime = parsedReminder.value;
       if (endDate.value) body.recurrence.endDate = endDate.value;

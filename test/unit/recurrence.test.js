@@ -51,6 +51,36 @@ describe('recurrence matching', () => {
     assert.equal(occursOn(item, '2026-11-30'), true);
   });
 
+  it('weekly_days matches any of the selected weekdays', () => {
+    const item = series({ type: 'weekly_days', weekdays: [0, 2, 4] }); // Mon, Wed, Fri
+
+    assert.equal(occursOn(item, '2026-11-15'), false); // before start
+    assert.equal(occursOn(item, '2026-11-16'), true); // Mon
+    assert.equal(occursOn(item, '2026-11-17'), false); // Tue
+    assert.equal(occursOn(item, '2026-11-18'), true); // Wed
+    assert.equal(occursOn(item, '2026-11-20'), true); // Fri
+    assert.equal(occursOn(item, '2026-11-21'), false); // Sat
+  });
+
+  it('weekly_days skips the start date when its weekday is not selected', () => {
+    const item = series({ type: 'weekly_days', startDate: '2026-11-17', weekdays: [0, 2] }); // start Tue
+
+    assert.equal(occursOn(item, '2026-11-17'), false);
+    assert.equal(occursOn(item, '2026-11-18'), true); // Wed is the first match
+  });
+
+  it('weekly_days honours endDate and maxOccurrences', () => {
+    const byCount = series({ type: 'weekly_days', weekdays: [0, 2], maxOccurrences: 3 });
+    assert.equal(occurrenceIndex(byCount, '2026-11-16'), 1);
+    assert.equal(occurrenceIndex(byCount, '2026-11-18'), 2);
+    assert.equal(occurrenceIndex(byCount, '2026-11-23'), 3);
+    assert.equal(occursOn(byCount, '2026-11-25'), false);
+
+    const byDate = series({ type: 'weekly_days', weekdays: [0, 2], endDate: '2026-11-18' });
+    assert.equal(occursOn(byDate, '2026-11-18'), true);
+    assert.equal(occursOn(byDate, '2026-11-23'), false);
+  });
+
   it('every_n_days matches the interval from the start', () => {
     const item = series({ type: 'every_n_days', startDate: '2026-11-16', intervalDays: 3 });
 
@@ -106,11 +136,21 @@ describe('recurrence matching', () => {
     assert.equal(occurrenceIndex(series({ type: 'every_n_days', intervalDays: 3 }), '2026-11-22'), 3);
     assert.equal(occurrenceIndex(series({ type: 'weekly', weekday: 2 }), '2026-11-25'), 2);
     assert.equal(occurrenceIndex(series({ type: 'weekly', weekday: 2 }), '2026-11-26'), null);
+    assert.equal(occurrenceIndex(series({ type: 'weekly_days', weekdays: [0, 2] }), '2026-11-18'), 2);
+    assert.equal(occurrenceIndex(series({ type: 'weekly_days', weekdays: [0, 2] }), '2026-11-17'), null);
   });
 
   it('lists only matching dates in a range', () => {
     const item = series({ type: 'weekly', weekday: 2 });
     assert.deepEqual(datesBetween(item, '2026-11-16', '2026-12-02'), ['2026-11-18', '2026-11-25', '2026-12-02']);
+
+    const multi = series({ type: 'weekly_days', weekdays: [0, 4] });
+    assert.deepEqual(datesBetween(multi, '2026-11-16', '2026-11-29'), [
+      '2026-11-16',
+      '2026-11-20',
+      '2026-11-23',
+      '2026-11-27',
+    ]);
   });
 });
 
@@ -132,11 +172,19 @@ describe('series validation', () => {
         type: 'daily',
         startDate: '2026-11-22',
         weekday: null,
+        weekdays: null,
         intervalDays: null,
         endDate: null,
         maxOccurrences: null,
       },
     });
+  });
+
+  it('normalizes weekly_days to a sorted unique list', () => {
+    const result = validateSeries({ title: 'x', recurrence: { type: 'weekly_days', weekdays: [4, 0, 2] } }, { today });
+
+    assert.deepEqual(result.recurrence.weekdays, [0, 2, 4]);
+    assert.equal(result.recurrence.weekday, null);
   });
 
   it('accepts a valid reminder time and rejects a malformed one', () => {
@@ -166,6 +214,7 @@ describe('series validation', () => {
       { type: 'once', startDate: '2026-11-22' },
       { type: 'daily', startDate: '2026-11-22' },
       { type: 'weekly', startDate: '2026-11-22', weekday: 4 },
+      { type: 'weekly_days', startDate: '2026-11-22', weekdays: [0, 2, 4] },
       { type: 'every_n_days', startDate: '2026-11-22', intervalDays: 10 },
       { type: 'weekly_flexible', startDate: '2026-11-22' },
     ]) {
@@ -208,6 +257,11 @@ describe('series validation', () => {
       [{ type: 'sometimes' }, 'recurrence.type'],
       [{ type: 'weekly', weekday: 7 }, 'weekday'],
       [{ type: 'weekly' }, 'weekday'],
+      [{ type: 'weekly_days' }, 'weekdays'],
+      [{ type: 'weekly_days', weekdays: [] }, 'weekdays'],
+      [{ type: 'weekly_days', weekdays: [0, 0] }, 'weekdays'],
+      [{ type: 'weekly_days', weekdays: [0, 7] }, 'weekdays'],
+      [{ type: 'weekly_days', weekdays: 'mon' }, 'weekdays'],
       [{ type: 'every_n_days', intervalDays: 1 }, 'intervalDays'],
       [{ type: 'every_n_days', intervalDays: 366 }, 'intervalDays'],
       [{ type: 'daily', startDate: '2026-02-30' }, 'startDate'],

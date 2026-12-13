@@ -2,7 +2,7 @@ import { HttpError } from '../lib/errors.js';
 import { isValidTimeOfDay } from './notifications.js';
 import { addDays, daysBetween, isValidDate, startOfWeek, weekKey, weekStart, weekdayOf } from './time.js';
 
-const RECURRENCE_TYPES = Object.freeze(['once', 'daily', 'weekly', 'every_n_days', 'weekly_flexible']);
+const RECURRENCE_TYPES = Object.freeze(['once', 'daily', 'weekly', 'weekly_days', 'every_n_days', 'weekly_flexible']);
 
 const TARGET_MIN = 1;
 const TARGET_MAX = 10;
@@ -45,6 +45,20 @@ export function occurrenceIndex(series, date) {
       if (diff < offset) return null;
       if ((diff - offset) % 7 !== 0) return null;
       return (diff - offset) / 7 + 1;
+    }
+
+    case 'weekly_days': {
+      const weekdays = rule.weekdays ?? [];
+      if (weekdays.length === 0 || !weekdays.includes(weekdayOf(date))) return null;
+
+      // Count matching weekdays in [startDate, date]: whole weeks plus the tail.
+      const fullWeeks = Math.floor(diff / 7);
+      let count = fullWeeks * weekdays.length;
+      const tailStart = addDays(rule.startDate, fullWeeks * 7);
+      for (let offset = 0; offset <= diff - fullWeeks * 7; offset += 1) {
+        if (weekdays.includes(weekdayOf(addDays(tailStart, offset)))) count += 1;
+      }
+      return count;
     }
 
     case 'every_n_days':
@@ -143,6 +157,7 @@ export function validateSeries(input, { today } = {}) {
     type: null,
     startDate: null,
     weekday: null,
+    weekdays: null,
     intervalDays: null,
     endDate: null,
     maxOccurrences: null,
@@ -169,6 +184,21 @@ export function validateSeries(input, { today } = {}) {
         details.push({ field: 'weekday', message: 'День недели: 0 (пн) … 6 (вс)' });
       } else {
         normalized.weekday = rule.weekday;
+      }
+    }
+
+    if (rule.type === 'weekly_days') {
+      const weekdays = rule.weekdays;
+      const valid =
+        Array.isArray(weekdays) &&
+        weekdays.length >= 1 &&
+        weekdays.length <= 7 &&
+        weekdays.every((day) => Number.isInteger(day) && day >= 0 && day <= 6) &&
+        new Set(weekdays).size === weekdays.length;
+      if (!valid) {
+        details.push({ field: 'weekdays', message: 'Дни недели: массив 0 (пн) … 6 (вс), без повторов' });
+      } else {
+        normalized.weekdays = [...weekdays].sort((a, b) => a - b);
       }
     }
 

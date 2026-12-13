@@ -57,6 +57,25 @@ describe('days API', { skip: skipReason }, () => {
     assert.equal(await dayInstances.collection.countDocuments({ userId: alice._id }), 1);
   });
 
+  it('materialises a multi-weekday series only on the selected weekdays', async () => {
+    const alice = await createUser('alice');
+    const agent = await login('alice');
+
+    const created = await agent
+      .post('/api/days/2026-11-22/tasks')
+      .send({ title: 'спорт', recurrence: { type: 'weekly_days', weekdays: [4, 0, 2] } })
+      .expect(201);
+    assert.deepEqual(created.body.data.recurrence.weekdays, [0, 2, 4]);
+
+    const week = await agent.get('/api/days?from=2026-11-23&to=2026-11-29').expect(200);
+    const active = week.body.data.filter((row) => row.total > 0).map((row) => row.date);
+    assert.deepEqual(active, ['2026-11-23', '2026-11-25', '2026-11-27']);
+
+    const again = await agent.get('/api/days?from=2026-11-23&to=2026-11-29').expect(200);
+    assert.deepEqual(again.body.data, week.body.data, 'no duplicates or drift');
+    assert.equal(await dayInstances.collection.countDocuments({ userId: alice._id }), 3);
+  });
+
   it('materialises weekly, every-n-days and one-off series on the right dates', async () => {
     await createUser('alice');
     const agent = await login('alice');
