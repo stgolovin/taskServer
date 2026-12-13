@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ApiError } from '../../public/lib/api.js';
 import { mountApp } from '../../public/app.js';
+import { createDayScreen } from '../../public/screens/day.js';
 import { fire, flush, flushUntil, loadPage } from '../helpers/dom.js';
 import { adminUser, createFakeApi, ISO, makeDay, regularUser, weekDays } from '../helpers/fake-api.js';
 
@@ -1565,5 +1566,56 @@ describe('screen guards and error states', () => {
     await settle();
 
     assert.match(doc.getElementById('self-content').textContent, /UTC/);
+  });
+});
+
+describe('day screen requests', () => {
+  it('starts the day and the week range in parallel', async () => {
+    const { doc } = loadPage();
+    const calls = [];
+    let releaseDay;
+    const dayGate = new Promise((resolve) => {
+      releaseDay = resolve;
+    });
+
+    const client = {
+      days: {
+        async getDay(date) {
+          calls.push('day');
+          await dayGate;
+          return {
+            date,
+            today: date,
+            editable: true,
+            tasks: [],
+            weeklyGoals: [],
+            summary: { total: 0, closed: 0, skipped: 0, open: 0 },
+            isClosed: false,
+          };
+        },
+        async getRange() {
+          calls.push('range');
+          return [];
+        },
+      },
+    };
+    const dispatched = [];
+    const screen = createDayScreen({
+      doc,
+      client,
+      store: { getState: () => ({ day: { date: null } }) },
+      dispatch: (action) => dispatched.push(action),
+      handleUnauthorized: () => {},
+    });
+
+    const pending = screen.load('2026-11-22');
+    await Promise.resolve();
+
+    assert.deepEqual(calls, ['day', 'range'], 'both requests must start before the first one resolves');
+
+    releaseDay();
+    await pending;
+
+    assert.equal(dispatched.at(-1).type, 'day/loaded');
   });
 });

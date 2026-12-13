@@ -6,9 +6,11 @@ export function createDayScreen({ doc, client, store, dispatch, handleUnauthoriz
   async function load(date) {
     dispatch({ type: 'day/loadStarted' });
     try {
-      const day = await client.days.getDay(date);
-      const weekStart = startOfWeek(day.date);
-      const weekDays = await client.days.getRange(weekStart, addDays(weekStart, 6));
+      const weekStart = startOfWeek(date);
+      const [day, weekDays] = await Promise.all([
+        client.days.getDay(date),
+        client.days.getRange(weekStart, addDays(weekStart, 6)),
+      ]);
 
       dispatch({
         type: 'day/loaded',
