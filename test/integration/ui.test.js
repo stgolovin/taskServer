@@ -1713,3 +1713,92 @@ describe('day screen mutations without reload', () => {
     assert.equal(doc.querySelector('#day-list .task'), null);
   });
 });
+
+describe('cached user and loading skeleton', () => {
+  const CACHE_KEY = 'tasks:user:v1';
+
+  it('renders from the cached user without waiting for auth/me', async () => {
+    const { doc, window } = loadPage('http://localhost/');
+    window.localStorage.setItem(CACHE_KEY, JSON.stringify(regularUser));
+
+    const api = createFakeApi();
+    const originalMe = api.auth.me.bind(api.auth);
+    let releaseAuth;
+    const authGate = new Promise((resolve) => {
+      releaseAuth = resolve;
+    });
+    api.auth.me = async () => {
+      await authGate;
+      return originalMe();
+    };
+
+    mountApp({ document: doc, window, api });
+    await flushUntil(() => doc.getElementById('day-view').hidden === false);
+
+    assert.equal(doc.getElementById('user-nav').hidden, false);
+    assert.equal(doc.getElementById('auth-view').hidden, true);
+
+    releaseAuth();
+    await flush();
+    assert.equal(window.localStorage.getItem(CACHE_KEY) !== null, true);
+  });
+
+  it('clears the cache and redirects when the session is gone', async () => {
+    const { doc, window } = loadPage('http://localhost/');
+    window.localStorage.setItem(CACHE_KEY, JSON.stringify(regularUser));
+
+    const api = createFakeApi({ user: null });
+    mountApp({ document: doc, window, api });
+
+    await flushUntil(() => window.location.pathname === '/login');
+    assert.equal(window.localStorage.getItem(CACHE_KEY), null);
+    assert.equal(doc.getElementById('auth-view').hidden, false);
+  });
+
+  it('clears the cache on logout', async () => {
+    const api = createFakeApi();
+    const { doc, window } = await mount({ api });
+    assert.notEqual(window.localStorage.getItem(CACHE_KEY), null);
+
+    doc.getElementById('logout').click();
+    await settle();
+
+    assert.equal(window.localStorage.getItem(CACHE_KEY), null);
+  });
+
+  it('ignores a corrupted cache', async () => {
+    const { doc, window } = loadPage('http://localhost/');
+    window.localStorage.setItem(CACHE_KEY, '{broken');
+
+    const api = createFakeApi();
+    mountApp({ document: doc, window, api });
+    await flushUntil(() => doc.getElementById('day-view').hidden === false);
+
+    assert.equal(doc.querySelector('#day-list .task') !== null, true);
+  });
+
+  it('shows a skeleton while the first day load is pending', async () => {
+    const { doc, window } = loadPage('http://localhost/');
+    const api = createFakeApi();
+    const originalGetDay = api.days.getDay.bind(api.days);
+    let releaseDay;
+    const dayGate = new Promise((resolve) => {
+      releaseDay = resolve;
+    });
+    api.days.getDay = async (date) => {
+      await dayGate;
+      return originalGetDay(date);
+    };
+
+    mountApp({ document: doc, window, api });
+    await flushUntil(() => doc.querySelectorAll('#day-list .skeleton').length === 3);
+
+    assert.equal(doc.getElementById('day-list').getAttribute('aria-busy'), 'true');
+    assert.equal(doc.getElementById('week-strip').getAttribute('aria-busy'), 'true');
+
+    releaseDay();
+    await flushUntil(() => doc.querySelectorAll('#day-list .skeleton').length === 0);
+    assert.equal(doc.getElementById('day-list').getAttribute('aria-busy'), null);
+    assert.ok(doc.querySelector('#day-list .task'));
+  });
+});

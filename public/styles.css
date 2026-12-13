@@ -1892,3 +1892,43 @@ input[type='time']:focus {
     font-size: var(--control-font);
   }
 }
+
+/* ---------- loading skeleton ---------- */
+.skeleton-dot,
+.skeleton-line,
+.week-day.skeleton {
+  background: var(--line);
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+.skeleton-dot {
+  width: 1.05rem;
+  height: 1.05rem;
+  border-radius: 50%;
+}
+
+.skeleton-line {
+  width: min(14rem, 70%);
+  height: 0.85rem;
+  border-radius: 2px;
+}
+
+.task.skeleton {
+  grid-template-columns: minmax(1.05rem, auto) minmax(0, 1fr);
+  pointer-events: none;
+}
+
+.week-day.skeleton {
+  min-height: 3.4rem;
+  border-radius: 1px;
+}
+
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}

@@ -22,6 +22,15 @@ function json(route, status, payload) {
  * Mongo, auth or the real clock; unknown calls fail the test.
  */
 export async function mockApi(page, scenario = {}) {
+  // Layout scenarios swap mocked users in one context; the app's cached-user
+  // fast path would briefly apply the previous role to route guards.
+  await page.addInitScript(() => {
+    try {
+      window.localStorage.clear();
+    } catch {
+      // Storage can be unavailable; the mock scenarios do not depend on it.
+    }
+  });
   const user = scenario.user === undefined ? regularUser : scenario.user;
   const day = scenario.day ?? makeDayFixture();
   const week = scenario.week ?? makeWeek();

@@ -17,6 +17,25 @@ function option(doc, value, label) {
   return el(doc, 'option', { value, text: label });
 }
 
+function skeletonTask(doc) {
+  return el(
+    doc,
+    'li',
+    { class: 'task skeleton', 'aria-hidden': 'true' },
+    el(doc, 'span', { class: 'skeleton-dot' }),
+    el(doc, 'span', { class: 'skeleton-line' }),
+  );
+}
+
+function skeletonWeek(doc) {
+  return el(
+    doc,
+    'div',
+    { class: 'week-days' },
+    ...Array.from({ length: 7 }, () => el(doc, 'span', { class: 'week-day skeleton', 'aria-hidden': 'true' })),
+  );
+}
+
 export function createDayView(doc, handlers = {}) {
   const strip = doc.getElementById('week-strip');
   const title = doc.getElementById('day-title');
@@ -280,9 +299,15 @@ export function createDayView(doc, handlers = {}) {
     }
 
     if (!state.date) {
-      list.replaceChildren();
+      stateText.textContent = 'Загружаем…';
+      list.setAttribute('aria-busy', 'true');
+      strip.setAttribute('aria-busy', 'true');
+      list.replaceChildren(skeletonTask(doc), skeletonTask(doc), skeletonTask(doc));
+      strip.replaceChildren(skeletonWeek(doc));
       return;
     }
+    list.removeAttribute('aria-busy');
+    strip.removeAttribute('aria-busy');
 
     const closedNow = Boolean(state.summary?.total > 0 && state.summary.closed === state.summary.total);
     if (state.date !== lastDate) {

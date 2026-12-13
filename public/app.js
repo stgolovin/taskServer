@@ -2,7 +2,9 @@ import { createApi } from './lib/api.js';
 import { isValidDate, todayIn } from './lib/dates.js';
 import { createNav } from './lib/nav.js';
 import { createRouter, matchRoute } from './lib/router.js';
+import { clearUser, readUser, writeUser } from './lib/session-cache.js';
 import { createStore, initialState, rootReducer } from './lib/state.js';
+import { isUnauthorized } from './lib/ui-error.js';
 import { createAdminScreen } from './screens/admin.js';
 import { createAuthScreen } from './screens/auth.js';
 import { createDayScreen } from './screens/day.js';
@@ -80,14 +82,32 @@ export function mountApp({
     win,
   });
 
-  async function bootstrap() {
-    dispatch({ type: 'auth/pending' });
+  async function revalidate(cachedUser) {
     try {
       const user = await client.auth.me();
       dispatch({ type: 'auth/setUser', user });
-    } catch {
-      dispatch({ type: 'auth/clear' });
+    } catch (error) {
+      if (isUnauthorized(error)) {
+        clearUser(win);
+        dispatch({ type: 'auth/clear' });
+        if (currentRoute.name !== 'login' && currentRoute.name !== 'register') {
+          await router.navigate('/login', { replace: true });
+        }
+        return;
+      }
+      // With a cached user a network hiccup keeps the session usable offline;
+      // without one behave as before and show the login screen.
+      if (!cachedUser) dispatch({ type: 'auth/clear' });
     }
+  }
+
+  function bootstrap() {
+    dispatch({ type: 'auth/pending' });
+    const cachedUser = readUser(win);
+    if (cachedUser) dispatch({ type: 'auth/setUser', user: cachedUser });
+
+    const revalidation = revalidate(cachedUser);
+    return cachedUser ? Promise.resolve() : revalidation;
   }
 
   function ensureBooted() {
@@ -168,6 +188,9 @@ export function mountApp({
     dayScreen.render(state.day);
     authScreen.renderState(state.auth, currentRoute.name);
     adminScreen.renderState(state.admin, currentRoute.name);
+
+    if (state.auth.user) writeUser(win, state.auth.user);
+    else if (state.auth.status === 'anonymous') clearUser(win);
   });
 
   void renderRoute(matchRoute(win.location.pathname));
