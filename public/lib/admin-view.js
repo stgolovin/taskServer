@@ -1,4 +1,11 @@
-import { dayStateText, renderDayHeader, renderTaskRow, renderWeekStrip, renderWeeklyGoalRow } from './day-render.js';
+import {
+  dayStateText,
+  renderDayHeader,
+  renderTaskGroups,
+  renderTaskRow,
+  renderWeekStrip,
+  renderWeeklyGoalRow,
+} from './day-render.js';
 import { el } from './dom.js';
 import { formatDate, renderStatsGrid, roleLabel, statusLabel } from './stats-view.js';
 
@@ -163,15 +170,12 @@ export function renderAdminList(doc, { users, total }) {
 function renderCalendar(doc, user, calendar) {
   const hrefFor = (date) => `/admin/users/${user.id}?date=${date}`;
 
+  const renderRow = (task) => renderTaskRow(doc, task, { editable: false });
+  const groups = renderTaskGroups(doc, calendar.tasks, renderRow, { listClass: 'tasks readonly' });
   const taskList =
     calendar.tasks.length === 0
       ? el(doc, 'p', { class: 'empty', text: 'На этот день ничего не запланировано.' })
-      : el(
-          doc,
-          'ul',
-          { class: 'tasks readonly' },
-          ...calendar.tasks.map((task) => renderTaskRow(doc, task, { editable: false })),
-        );
+      : el(doc, 'ul', { class: 'tasks readonly' }, ...(groups ?? calendar.tasks.map(renderRow)));
 
   const goals =
     calendar.weeklyGoals.length === 0

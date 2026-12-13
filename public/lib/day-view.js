@@ -1,4 +1,11 @@
-import { capitalizeDay, dayStateText, renderTaskRow, renderWeekStrip, renderWeeklyGoalRow } from './day-render.js';
+import {
+  capitalizeDay,
+  dayStateText,
+  renderTaskGroups,
+  renderTaskRow,
+  renderWeekStrip,
+  renderWeeklyGoalRow,
+} from './day-render.js';
 import { weekdayOf } from './dates.js';
 import { renderMonthPanel } from './month-view.js';
 import { el } from './dom.js';
@@ -174,6 +181,16 @@ export function createDayView(doc, handlers = {}) {
     });
     normalizeReminderInput(reminder);
 
+    const timeOfDay = el(
+      doc,
+      'select',
+      { id: 'add-time-of-day', 'aria-label': 'Время дня' },
+      option(doc, '', 'без времени'),
+      option(doc, 'morning', 'утро'),
+      option(doc, 'day', 'день'),
+      option(doc, 'evening', 'вечер'),
+    );
+
     const weekdaysField = el(
       doc,
       'fieldset',
@@ -190,6 +207,7 @@ export function createDayView(doc, handlers = {}) {
       'дней',
     );
     const reminderField = el(doc, 'label', { class: 'form-field' }, 'Напомнить в', reminder);
+    const timeOfDayField = el(doc, 'label', { class: 'form-field' }, 'Время дня', timeOfDay);
     const endField = el(
       doc,
       'fieldset',
@@ -216,6 +234,7 @@ export function createDayView(doc, handlers = {}) {
       weekdaysField,
       intervalField,
       reminderField,
+      timeOfDayField,
       endField,
       formError,
       el(doc, 'button', {
@@ -276,6 +295,7 @@ export function createDayView(doc, handlers = {}) {
       }
       if (repeat.value === 'every_n_days') body.recurrence.intervalDays = Number(interval.value);
       if (parsedReminder.value) body.reminderTime = parsedReminder.value;
+      if (timeOfDay.value) body.timeOfDay = timeOfDay.value;
       if (endDate.value) body.recurrence.endDate = endDate.value;
       if (endCount.value) body.recurrence.maxOccurrences = Number(endCount.value);
       handlers.onAdd?.(date, body);
@@ -401,23 +421,22 @@ export function createDayView(doc, handlers = {}) {
     const future = state.canPlan && state.date > state.today;
     const today = state.date === state.today;
     const deletable = future || (state.editable && today);
-    list.replaceChildren(
-      ...state.tasks.map((task) =>
-        renderTaskRow(doc, task, {
-          editable: state.editable,
-          future,
-          deletable,
-          deletingTaskId: deleteTaskId,
-          movingTaskId,
-          moveError,
-          editingTaskId,
-          editError,
-          today,
-          todayDate: state.today,
-          movable: task.status === 'open' && (today || future),
-        }),
-      ),
-    );
+    const renderRow = (task) =>
+      renderTaskRow(doc, task, {
+        editable: state.editable,
+        future,
+        deletable,
+        deletingTaskId: deleteTaskId,
+        movingTaskId,
+        moveError,
+        editingTaskId,
+        editError,
+        today,
+        todayDate: state.today,
+        movable: task.status === 'open' && (today || future),
+      });
+    const groups = renderTaskGroups(doc, state.tasks, renderRow);
+    list.replaceChildren(...(groups ?? state.tasks.map(renderRow)));
 
     weeklyBlock.hidden = state.weeklyGoals.length === 0;
     weeklyList.replaceChildren(
@@ -552,6 +571,7 @@ export function createDayView(doc, handlers = {}) {
         title,
         targetCount,
         reminderTime: parsedReminder.value,
+        timeOfDay: editForm.querySelector('[name=timeOfDay]')?.value || null,
       });
       return;
     }

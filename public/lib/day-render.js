@@ -7,6 +7,43 @@ export function capitalizeDay(date) {
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
+export const TIME_OF_DAY_GROUPS = Object.freeze([
+  { value: 'morning', label: 'Утро' },
+  { value: 'day', label: 'День' },
+  { value: 'evening', label: 'Вечер' },
+  { value: null, label: 'Без времени' },
+]);
+
+export function groupTasksByTimeOfDay(tasks) {
+  const groups = TIME_OF_DAY_GROUPS.map((group) => ({ ...group, tasks: [] }));
+  for (const task of tasks) {
+    const group = groups.find((item) => item.value === (task.timeOfDay ?? null)) ?? groups.at(-1);
+    group.tasks.push(task);
+  }
+  return groups.filter((group) => group.tasks.length > 0);
+}
+
+/**
+ * Grouped task list items when at least one task has a time of day. Returns
+ * null when every task is ungrouped, so callers keep the flat list.
+ */
+export function renderTaskGroups(doc, tasks, renderTask, { listClass = 'tasks' } = {}) {
+  const grouped = tasks.some((task) =>
+    TIME_OF_DAY_GROUPS.some((group) => group.value && group.value === task.timeOfDay),
+  );
+  if (!grouped) return null;
+
+  return groupTasksByTimeOfDay(tasks).map((group) =>
+    el(
+      doc,
+      'li',
+      { class: 'task-group' },
+      el(doc, 'h4', { class: 'task-group-title', text: group.label }),
+      el(doc, 'ul', { class: `${listClass} task-group-list` }, ...group.tasks.map((task) => renderTask(task))),
+    ),
+  );
+}
+
 export function dayStateText({ loading, summary, isClosed }) {
   if (loading) return 'Загрузка…';
   if (!summary || summary.total === 0) return 'нет заданий';
@@ -190,6 +227,15 @@ function editButton(doc) {
   });
 }
 
+function timeOfDayOptions(doc, current) {
+  return [
+    ['', 'без времени'],
+    ['morning', 'утро'],
+    ['day', 'день'],
+    ['evening', 'вечер'],
+  ].map(([value, label]) => el(doc, 'option', { value, text: label, selected: (current ?? '') === value }));
+}
+
 function editForm(doc, task, { error = null } = {}) {
   const reminder = el(doc, 'input', {
     name: 'reminder',
@@ -236,6 +282,13 @@ function editForm(doc, task, { error = null } = {}) {
       }),
     ),
     el(doc, 'label', { class: 'form-field' }, 'Напомнить в', reminder),
+    el(
+      doc,
+      'label',
+      { class: 'form-field' },
+      'Время дня',
+      el(doc, 'select', { name: 'timeOfDay' }, ...timeOfDayOptions(doc, task.timeOfDay)),
+    ),
     el(
       doc,
       'div',

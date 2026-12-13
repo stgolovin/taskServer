@@ -20,7 +20,7 @@ test('all add-form controls are at least 16px', async ({ page }) => {
   await openAddForm(page);
 
   const controls = page.locator('#add-task input:visible, #add-task select:visible');
-  await expect(controls).toHaveCount(7);
+  await expect(controls).toHaveCount(8);
   for (const control of await controls.all()) {
     expect(await fontSize(control)).toBe('16px');
     await expectTapTarget(control);

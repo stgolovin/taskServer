@@ -17,7 +17,7 @@
 8. [docs/plan-pwa-push.md](docs/plan-pwa-push.md) — PWA и Web Push для iOS (реализовано 2026-12-03; доставка проверена на iPhone и Apple Watch 2026-12-12).
 9. [docs/plan-dashboard.md](docs/plan-dashboard.md) — месячная сетка и дашборд статистики.
 10. [docs/plan-move-task.md](docs/plan-move-task.md) — перенос одного вхождения задания.
-11. [docs/plan-habits.md](docs/plan-habits.md) — напоминания по заданиям, гибкие расписания, статистика по заданиям, группы, быстрые победы (S1, S2a и S3 реализованы 2026-12-13; S2b, S4–S5 запланированы).
+11. [docs/plan-habits.md](docs/plan-habits.md) — напоминания по заданиям, гибкие расписания, статистика по заданиям, группы, быстрые победы (S1, S2a, S3 и S4a реализованы 2026-12-13; S2b, S4b и S5 запланированы).
 12. [docs/plan-perf.md](docs/plan-perf.md) — воспринимаемая скорость на телефоне: modulepreload, параллельный день, мутации без reload, кэш пользователя и скелетон (P1–P4, запланировано).
 13. [docs/test-audit.md](docs/test-audit.md) — история аудита тестов.
 

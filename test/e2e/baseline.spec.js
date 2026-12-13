@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { makeDayFixture } from './fixtures.js';
 import {
   assertClean,
   expectNoHorizontalOverflow,
@@ -29,6 +30,40 @@ test('login page loads without horizontal overflow', async ({ page }) => {
 test('day page loads tasks without horizontal overflow', async ({ page }) => {
   await openDay(page);
   await expect(page.locator('#day-list .task')).toHaveCount(3);
+  await expectNoHorizontalOverflow(page);
+});
+
+test('day tasks are grouped by time of day', async ({ page }) => {
+  await openDay(page, {
+    day: makeDayFixture({
+      tasks: [
+        {
+          id: 'i1',
+          seriesId: 's1',
+          title: 'зарядка',
+          progress: 0,
+          targetCount: 1,
+          status: 'open',
+          recurrenceType: 'daily',
+          timeOfDay: 'morning',
+        },
+        {
+          id: 'i2',
+          seriesId: 's2',
+          title: 'отчёт',
+          progress: 0,
+          targetCount: 1,
+          status: 'open',
+          recurrenceType: 'daily',
+          timeOfDay: 'evening',
+        },
+      ],
+      summary: { total: 2, closed: 0, skipped: 0, open: 2 },
+    }),
+  });
+
+  await expect(page.locator('.task-group-title')).toHaveText(['Утро', 'Вечер']);
+  await expect(page.locator('#day-list .task')).toHaveCount(2);
   await expectNoHorizontalOverflow(page);
 });
 

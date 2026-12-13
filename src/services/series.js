@@ -11,6 +11,7 @@ function toSeriesView(doc) {
     title: doc.title,
     targetCount: doc.targetCount,
     reminderTime: doc.reminderTime ?? null,
+    timeOfDay: doc.timeOfDay ?? null,
     recurrence: doc.recurrence,
     status: doc.status,
     stoppedOn: doc.stoppedOn ?? null,
@@ -57,6 +58,7 @@ export function createSeriesService({ series, days, weeks, clock = () => new Dat
         title: patch.title ?? current.title,
         targetCount: patch.targetCount ?? current.targetCount,
         reminderTime: Object.hasOwn(patch, 'reminderTime') ? patch.reminderTime : current.reminderTime,
+        timeOfDay: Object.hasOwn(patch, 'timeOfDay') ? patch.timeOfDay : current.timeOfDay,
         recurrence: { ...current.recurrence, ...(patch.recurrence ?? {}) },
       };
 

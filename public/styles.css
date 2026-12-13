@@ -206,6 +206,28 @@ input[type='password']:focus-visible {
   padding: 0;
 }
 
+/* grouped task list: a heading per time of day, tasks nested underneath */
+.task-group {
+  list-style: none;
+}
+
+.task-group-title {
+  margin: 1rem 0 0;
+  font-family: var(--font-serif);
+  font-size: 0.78rem;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.task-group:first-child .task-group-title {
+  margin-top: 0.3rem;
+}
+
+.tasks.task-group-list {
+  margin-top: 0.2rem;
+}
+
 .task {
   display: grid;
   grid-template-columns: 1.05rem minmax(0, 1fr) auto;

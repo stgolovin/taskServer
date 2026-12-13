@@ -168,6 +168,7 @@ describe('series validation', () => {
       title: 'почистить зубы',
       targetCount: 2,
       reminderTime: null,
+      timeOfDay: null,
       recurrence: {
         type: 'daily',
         startDate: '2026-11-22',
@@ -200,6 +201,23 @@ describe('series validation', () => {
 
     const cleared = validateSeries({ title: 'x', reminderTime: '', recurrence: { type: 'daily' } }, { today });
     assert.equal(cleared.reminderTime, null);
+  });
+
+  it('validates the optional time of day', () => {
+    for (const value of ['morning', 'day', 'evening']) {
+      const result = validateSeries({ title: 'x', timeOfDay: value, recurrence: { type: 'daily' } }, { today });
+      assert.equal(result.timeOfDay, value);
+    }
+
+    for (const value of ['night', 'MORNING', 5]) {
+      assert.throws(
+        () => validateSeries({ title: 'x', timeOfDay: value, recurrence: { type: 'daily' } }, { today }),
+        (error) => error.details?.[0]?.field === 'timeOfDay',
+      );
+    }
+
+    const cleared = validateSeries({ title: 'x', timeOfDay: '', recurrence: { type: 'daily' } }, { today });
+    assert.equal(cleared.timeOfDay, null);
   });
 
   it('defaults target to one and start date to today', () => {

@@ -11,6 +11,7 @@ const INTERVAL_MAX = 365;
 const OCCURRENCES_MIN = 1;
 const OCCURRENCES_MAX = 1000;
 const TITLE_MAX = 200;
+const TIME_OF_DAY_VALUES = Object.freeze(['morning', 'day', 'evening']);
 
 function invalid(details) {
   return new HttpError(400, 'validation_error', 'Некорректные данные', details);
@@ -152,6 +153,15 @@ export function validateSeries(input, { today } = {}) {
     }
   }
 
+  let timeOfDay = null;
+  if (input.timeOfDay !== undefined && input.timeOfDay !== null && input.timeOfDay !== '') {
+    if (!TIME_OF_DAY_VALUES.includes(input.timeOfDay)) {
+      details.push({ field: 'timeOfDay', message: `Время дня: ${TIME_OF_DAY_VALUES.join(', ')}` });
+    } else {
+      timeOfDay = input.timeOfDay;
+    }
+  }
+
   const rule = input.recurrence;
   const normalized = {
     type: null,
@@ -241,5 +251,5 @@ export function validateSeries(input, { today } = {}) {
 
   if (details.length) throw invalid(details);
 
-  return { title, targetCount, reminderTime, recurrence: normalized };
+  return { title, targetCount, reminderTime, timeOfDay, recurrence: normalized };
 }

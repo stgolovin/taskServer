@@ -364,6 +364,38 @@ describe('days API', { skip: skipReason }, () => {
     assert.equal(cleared.body.data.reminderTime, null);
   });
 
+  it('creates and updates the time of day', async () => {
+    await createUser('alice');
+    const agent = await login('alice');
+
+    const created = await agent
+      .post('/api/days/2026-11-22/tasks')
+      .send({ title: 'зарядка', timeOfDay: 'morning', recurrence: { type: 'daily' } })
+      .expect(201);
+    assert.equal(created.body.data.timeOfDay, 'morning');
+
+    const day = await agent.get('/api/days/2026-11-22').expect(200);
+    assert.equal(day.body.data.tasks[0].timeOfDay, 'morning');
+
+    await agent.patch(`/api/series/${created.body.data.id}`).send({ timeOfDay: 'evening' }).expect(200);
+    const evening = await agent.get('/api/days/2026-11-22').expect(200);
+    assert.equal(evening.body.data.tasks[0].timeOfDay, 'evening');
+
+    const cleared = await agent.patch(`/api/series/${created.body.data.id}`).send({ timeOfDay: null }).expect(200);
+    assert.equal(cleared.body.data.timeOfDay, null);
+  });
+
+  it('rejects an invalid time of day', async () => {
+    await createUser('alice');
+    const agent = await login('alice');
+
+    const invalid = await agent
+      .post('/api/days/2026-11-22/tasks')
+      .send({ title: 'x', timeOfDay: 'night', recurrence: { type: 'daily' } })
+      .expect(400);
+    assert.equal(invalid.body.error.details[0].field, 'timeOfDay');
+  });
+
   it('stops a series from today, keeping the past', async () => {
     const alice = await createUser('alice');
     const series = await insertSeries(alice, { recurrence: { type: 'daily', startDate: '2026-11-20' } });

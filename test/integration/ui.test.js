@@ -514,6 +514,52 @@ describe('day screen', () => {
     assert.match(doc.querySelector('#day-list .task-reminder').textContent, /08:30/);
   });
 
+  it('creates tasks with a time of day', async () => {
+    const api = createFakeApi({ day: makeDay({ tasks: [] }) });
+    const { doc } = await mount({ api });
+
+    doc.getElementById('add-title').value = 'зарядка';
+    doc.getElementById('add-time-of-day').value = 'morning';
+    submit(doc, '#add-task');
+    await settle();
+
+    assert.equal(api.calls.create[0].body.timeOfDay, 'morning');
+  });
+
+  it('groups day tasks by time of day', async () => {
+    const day = makeDay({
+      tasks: [
+        {
+          id: 'i1',
+          seriesId: 's1',
+          title: 'зарядка',
+          progress: 0,
+          targetCount: 1,
+          status: 'open',
+          timeOfDay: 'morning',
+        },
+        { id: 'i2', seriesId: 's2', title: 'отчёт', progress: 0, targetCount: 1, status: 'open', timeOfDay: 'day' },
+        { id: 'i3', seriesId: 's3', title: 'позвонить', progress: 0, targetCount: 1, status: 'open', timeOfDay: null },
+      ],
+      summary: { total: 3, closed: 0, skipped: 0, open: 3 },
+    });
+    const api = createFakeApi({ day });
+    const { doc } = await mount({ api });
+
+    assert.deepEqual(
+      [...doc.querySelectorAll('#day-list .task-group-title')].map((node) => node.textContent),
+      ['Утро', 'День', 'Без времени'],
+    );
+    assert.equal(doc.querySelectorAll('#day-list .task').length, 3);
+  });
+
+  it('keeps the flat list when no task has a time of day', async () => {
+    const api = createFakeApi({ day: makeDay() });
+    const { doc } = await mount({ api });
+
+    assert.equal(doc.querySelector('#day-list .task-group'), null);
+  });
+
   it('rejects an invalid reminder time in the add form', async () => {
     const api = createFakeApi({ day: makeDay({ tasks: [] }) });
     const { doc } = await mount({ api });
@@ -552,12 +598,19 @@ describe('day screen', () => {
     form.querySelector('[name=title]').value = 'новое имя';
     form.querySelector('[name=target]').value = '3';
     form.querySelector('[name=reminder]').value = '7:05';
+    form.querySelector('[name=timeOfDay]').value = 'evening';
     fire(form, 'submit');
     await settle();
 
-    assert.deepEqual(api.calls.updateSeries, [['s1', { title: 'новое имя', targetCount: 3, reminderTime: '07:05' }]]);
+    assert.deepEqual(api.calls.updateSeries, [
+      ['s1', { title: 'новое имя', targetCount: 3, reminderTime: '07:05', timeOfDay: 'evening' }],
+    ]);
     assert.match(doc.getElementById('day-list').textContent, /новое имя/);
     assert.match(doc.querySelector('#day-list .task-reminder').textContent, /07:05/);
+    assert.deepEqual(
+      [...doc.querySelectorAll('#day-list .task-group-title')].map((node) => node.textContent),
+      ['Вечер'],
+    );
     assert.equal(doc.querySelector('form[data-edit-form]'), null);
   });
 
