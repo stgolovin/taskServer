@@ -864,6 +864,7 @@ describe('profile', () => {
 
     assert.deepEqual(api.calls.notifications, [{ enabled: true, summaryTime: '07:30' }]);
     assert.match(doc.getElementById('notifications-status').textContent, /сохранены/);
+    assert.doesNotMatch(doc.getElementById('notifications-device-status').textContent, /Сохраняем/);
   });
 
   it('disconnects the current device', async () => {
@@ -894,6 +895,7 @@ describe('profile', () => {
     await settle();
 
     assert.match(doc.getElementById('notifications-status').textContent, /Не сохранилось/);
+    assert.doesNotMatch(doc.getElementById('notifications-device-status').textContent, /Сохраняем/);
   });
 
   it('logs out to the login screen', async () => {

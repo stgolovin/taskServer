@@ -224,7 +224,7 @@ export function createProfileScreen({
       return;
     }
 
-    setDeviceStatus('Сохраняем…', 'muted');
+    setNotificationsStatus('Сохраняем…', 'muted');
     try {
       const user = await client.auth.updateNotifications({
         enabled: notifications.enabled.checked,
