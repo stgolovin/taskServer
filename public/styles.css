@@ -99,7 +99,9 @@ body {
   right: 0;
   z-index: 30;
   display: flex;
+  align-items: center;
   justify-content: center;
+  gap: 0.45rem;
   padding: 0.55rem 1rem;
   color: var(--muted);
   background: var(--paper);
@@ -113,6 +115,49 @@ body {
   transition:
     transform 180ms ease,
     opacity 180ms ease;
+}
+
+.pull-refresh-spinner {
+  display: block;
+  width: 0.95rem;
+  height: 0.95rem;
+  border: 1px solid var(--line);
+  border-top-color: var(--seal);
+  border-radius: 50%;
+  transform: rotate(var(--pull-turn, 0deg));
+  transition: transform 120ms linear;
+}
+
+.pull-refresh[data-state='ready'] .pull-refresh-spinner,
+.pull-refresh[data-state='refresh'] .pull-refresh-spinner {
+  animation: pull-refresh-spin 900ms linear infinite;
+}
+
+/* Once the spinner takes over, the status text stays only for screen readers. */
+.pull-refresh[data-state='ready'] .pull-refresh-label,
+.pull-refresh[data-state='refresh'] .pull-refresh-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@keyframes pull-refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pull-refresh[data-state='ready'] .pull-refresh-spinner,
+  .pull-refresh[data-state='refresh'] .pull-refresh-spinner {
+    animation-duration: 2.4s;
+  }
 }
 
 .pull-refresh[data-state='refresh'] {

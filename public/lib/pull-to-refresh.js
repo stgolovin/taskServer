@@ -23,8 +23,12 @@ export function createPullToRefresh({ window, document, onRefresh, threshold = 6
   indicator.dataset.state = 'idle';
   indicator.setAttribute('role', 'status');
   indicator.setAttribute('aria-live', 'polite');
+  const spinner = doc.createElement('span');
+  spinner.className = 'pull-refresh-spinner';
+  spinner.setAttribute('aria-hidden', 'true');
   const label = doc.createElement('span');
-  indicator.append(label);
+  label.className = 'pull-refresh-label';
+  indicator.append(spinner, label);
   doc.body.append(indicator);
 
   let startY = null;
@@ -34,6 +38,7 @@ export function createPullToRefresh({ window, document, onRefresh, threshold = 6
   function setProgress(progress, text) {
     indicator.style.setProperty('--pull-shift', `${Math.round(progress * 100)}%`);
     indicator.style.setProperty('--pull-opacity', String(progress));
+    indicator.style.setProperty('--pull-turn', `${Math.round(progress * 270)}deg`);
     label.textContent = text;
   }
 

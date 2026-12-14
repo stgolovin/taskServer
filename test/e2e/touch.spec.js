@@ -35,7 +35,7 @@ test('pull to refresh reveals the indicator at the top', async ({ page }) => {
 
   const indicator = page.locator('.pull-refresh');
   await expect(indicator).toHaveAttribute('data-state', 'ready');
-  await expect(indicator).toHaveText('Отпустите для обновления');
+  await expect(indicator.locator('.pull-refresh-spinner')).toBeVisible();
 });
 
 test('every visible task button has a 44px hit area on mobile', async ({ page }) => {
