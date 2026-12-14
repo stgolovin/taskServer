@@ -7,7 +7,7 @@
 
 Порядок:
 
-1. [README.md](README.md) — продукт, API, запуск, тесты, схема данных.
+1. [README.md](README.md) — обзор, возможности, стек и быстрый старт; [docs/reference.md](docs/reference.md) — API, схема данных, конфигурация, тесты.
 2. [docs/plan-code-health.md](docs/plan-code-health.md) — технический долг, этапы 0–6, принятые решения ревью.
 3. [docs/plan-release.md](docs/plan-release.md) — GitHub, CI, подготовка к деплою, деплой.
 4. [docs/plan-edits.md](docs/plan-edits.md) — правка вчерашнего дня, недельная статистика, формы.
@@ -182,7 +182,7 @@ public/
 - [ ] `npm run lint` зелёный.
 - [ ] `npm run format:check` зелёный.
 - [ ] `npm run test:mobile` зелёный, если менялся UI/вёрстка.
-- [ ] Для изменений API/поведения обновлён README.
+- [ ] Для изменений API/поведения обновлены README и/или docs/reference.md.
 - [ ] Для архитектурных решений обновлён соответствующий план в `docs/`.
 - [ ] Для UI-изменений проверен внешний вид (скриншот/headless Chrome).
 - [ ] Docker-образ пересобран, если менялся runtime-код; healthcheck зелёный.
