@@ -19,15 +19,18 @@ test('pull to refresh reveals the indicator at the top', async ({ page }) => {
   test.skip(test.info().project.name === DESKTOP, 'touch requirement');
   await openDay(page);
 
-  const supported = await page.evaluate(() => typeof TouchEvent !== 'undefined' && typeof Touch !== 'undefined');
-  test.skip(!supported, 'TouchEvent is not constructible in this browser');
-
+  // Plain events with a touch-like `touches` list: `new Touch()` is not
+  // constructible in every engine (WebKit on Linux throws "Illegal constructor"),
+  // while the handler only reads the coordinates.
   await page.evaluate(() => {
-    const fire = (type, y) => {
-      const touch = new Touch({ identifier: 1, target: document.body, clientX: 10, clientY: y });
-      document.dispatchEvent(
-        new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [touch] }),
-      );
+    const fire = (type, clientY) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      const touches =
+        type === 'touchend' || type === 'touchcancel'
+          ? []
+          : [{ identifier: 1, target: document.body, clientX: 10, clientY }];
+      Object.defineProperty(event, 'touches', { value: touches });
+      document.dispatchEvent(event);
     };
     window.scrollTo(0, 0);
     fire('touchstart', 0);
