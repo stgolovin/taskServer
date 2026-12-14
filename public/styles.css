@@ -384,9 +384,6 @@ input[type='password']:focus-visible {
 
 .is-done .title {
   color: var(--muted);
-  text-decoration: line-through;
-  text-decoration-thickness: 1px;
-  text-decoration-color: var(--muted);
 }
 
 .task-reminder {
@@ -874,6 +871,7 @@ input[type='password']:focus-visible {
 
 .check.done {
   border-color: var(--seal);
+  background: var(--seal);
 }
 
 .check.done::after {
@@ -882,8 +880,8 @@ input[type='password']:focus-visible {
   height: auto;
   border-radius: 0;
   background: transparent;
-  color: var(--seal);
-  font-size: 0.8rem;
+  color: var(--paper);
+  font-size: 0.72rem;
   line-height: 1;
   transform: none;
 }
@@ -1077,12 +1075,40 @@ input[type='password']:focus-visible {
   cursor: default;
 }
 
-.counter-value {
-  min-width: 2.3rem;
-  text-align: center;
-  font-size: 0.78rem;
+.task-progress {
+  display: block;
+  height: 2px;
+  margin-top: 0.34rem;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.task-progress-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--seal);
+  transition: width var(--ease);
+}
+
+.task-progress-label {
+  display: block;
+  margin-top: 0.16rem;
   color: var(--muted);
+  font-size: 0.68rem;
+  letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
+}
+
+.task-tail {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+
+.task-tail .actions {
+  flex-wrap: nowrap;
 }
 
 .check-button {
@@ -1321,34 +1347,17 @@ input[type='password']:focus-visible {
     padding: 0.8rem 0;
   }
 
-  .task .actions {
+  .task-tail {
     grid-column: 1 / -1;
     justify-content: flex-end;
     opacity: 1;
   }
 
-  /* Counter tasks give the title the full width; − / + move under it. */
-  .task:has(.counter-value) {
-    grid-template-areas:
-      'title title'
-      'control actions';
+  .task-tail .counter {
+    margin-right: auto;
   }
 
-  .task:has(.counter-value) > .task-title-cell {
-    grid-area: title;
-  }
-
-  .task:has(.counter-value) > .counter,
-  .task:has(.counter-value) > .counter-value {
-    grid-area: control;
-  }
-
-  .task:has(.counter-value) > .actions {
-    grid-area: actions;
-  }
-
-  .task > .muted.small {
-    grid-column: 1 / -1;
+  .task-tail .muted.small {
     text-align: right;
   }
 
@@ -1505,8 +1514,17 @@ input[type='time']:focus {
     border-color: var(--ink);
   }
 
+  .check.check-button.done {
+    background: transparent;
+  }
+
   .check.check-button.done::before {
     border-color: var(--seal);
+    background: var(--seal);
+  }
+
+  .check.check-button.done::after {
+    color: var(--paper);
   }
 
   .counter-btn {

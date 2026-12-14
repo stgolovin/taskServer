@@ -191,7 +191,7 @@ describe('day screen', () => {
     assert.equal(doc.querySelectorAll('.week-day').length, 7);
     assert.match(doc.getElementById('day-title').textContent, /22 ноября/);
     assert.equal(doc.querySelector('.week-day.is-selected').getAttribute('aria-current'), 'date');
-    assert.equal(doc.querySelector('.counter-value').textContent, '1/2');
+    assert.equal(doc.querySelector('.task-progress-label').textContent, '1 из 2');
     assert.equal(doc.getElementById('day-state').textContent, 'осталось 1');
   });
 
@@ -1392,7 +1392,7 @@ describe('admin screens', () => {
 
     assert.match(doc.querySelector('.detail-title').textContent, /alice/);
     assert.match(doc.querySelector('.admin-calendar .day-title').textContent, /22 ноября/);
-    assert.match(doc.querySelector('.admin-calendar .counter-value').textContent, /1\/2/);
+    assert.match(doc.querySelector('.admin-calendar .task-progress-label').textContent, /1 из 2/);
     assert.match(doc.querySelector('.day-zone').textContent, /UTC · только просмотр/);
     assert.match(doc.querySelector('.admin-calendar').textContent, /спортзал/);
     assert.equal(doc.querySelector('.admin-calendar [data-action]'), null);
@@ -1996,5 +1996,129 @@ describe('cached user and loading skeleton', () => {
     await flushUntil(() => doc.querySelectorAll('#day-list .skeleton').length === 0);
     assert.equal(doc.getElementById('day-list').getAttribute('aria-busy'), null);
     assert.ok(doc.querySelector('#day-list .task'));
+  });
+});
+
+describe('task progress bar (variant B)', () => {
+  const closedTask = (overrides = {}) => ({
+    id: 'i1',
+    seriesId: 's1',
+    title: 'зарядка',
+    progress: 1,
+    targetCount: 1,
+    status: 'closed',
+    completedAt: '2026-11-22T06:00:00.000Z',
+    ...overrides,
+  });
+
+  const dayWith = (tasks, overrides = {}) =>
+    makeDay({
+      tasks,
+      summary: (() => {
+        const closed = tasks.filter((task) => task.status === 'closed').length;
+        const skipped = tasks.filter((task) => task.status === 'skipped').length;
+        return { total: tasks.length, closed, skipped, open: tasks.length - closed - skipped };
+      })(),
+      ...overrides,
+    });
+
+  it('shows an empty progress bar for an open single task', async () => {
+    const api = createFakeApi({
+      day: dayWith([{ id: 'i1', seriesId: 's1', title: 'вода', progress: 0, targetCount: 1, status: 'open' }]),
+    });
+    const { doc } = await mount({ api });
+
+    const bar = doc.querySelector('.task .task-progress');
+    assert.equal(bar.getAttribute('role'), 'progressbar');
+    assert.equal(bar.getAttribute('aria-valuemin'), '0');
+    assert.equal(bar.getAttribute('aria-valuemax'), '1');
+    assert.equal(bar.getAttribute('aria-valuenow'), '0');
+    assert.equal(bar.querySelector('.task-progress-fill').style.width, '0%');
+    assert.equal(doc.querySelector('.task-progress-label'), null);
+  });
+
+  it('fills the bar and the check for a completed single task', async () => {
+    const api = createFakeApi({ day: dayWith([closedTask()]) });
+    const { doc } = await mount({ api });
+
+    const row = doc.querySelector('.task');
+    assert.ok(row.classList.contains('is-done'));
+    assert.ok(row.querySelector('.check.check-button.done'));
+    const bar = row.querySelector('.task-progress');
+    assert.equal(bar.getAttribute('aria-valuenow'), '1');
+    assert.equal(bar.getAttribute('aria-valuemax'), '1');
+    assert.equal(bar.querySelector('.task-progress-fill').style.width, '100%');
+  });
+
+  it('shows the counter progress as a half-filled bar and a label', async () => {
+    const api = createFakeApi();
+    const { doc } = await mount({ api });
+
+    const row = doc.querySelector('.task[data-task-id="i1"]');
+    const bar = row.querySelector('.task-progress');
+    assert.equal(bar.getAttribute('aria-valuemax'), '2');
+    assert.equal(bar.getAttribute('aria-valuenow'), '1');
+    assert.equal(bar.querySelector('.task-progress-fill').style.width, '50%');
+    assert.equal(row.querySelector('.task-progress-label').textContent, '1 из 2');
+    assert.equal(row.querySelectorAll('.counter-btn').length, 2);
+    assert.equal(row.querySelector('.counter-value'), null);
+  });
+
+  it('marks a completed counter with a full bar, a seal check and a done label', async () => {
+    const api = createFakeApi({
+      day: dayWith([closedTask({ progress: 2, targetCount: 2 })]),
+    });
+    const { doc } = await mount({ api });
+
+    const row = doc.querySelector('.task');
+    assert.ok(row.classList.contains('is-done'));
+    assert.ok(row.querySelector('.check.static.done'));
+    assert.equal(row.querySelector('.task-progress-label').textContent, '2 из 2 · выполнено');
+    assert.equal(row.querySelector('.task-progress-fill').style.width, '100%');
+    assert.equal(row.querySelector('.counter-btn[data-delta="1"]').disabled, true);
+    assert.equal(row.querySelector('.counter-btn[data-delta="-1"]').disabled, false);
+  });
+
+  it('updates the bar and label without re-reading the day after a tap', async () => {
+    const api = createFakeApi();
+    const { doc } = await mount({ api });
+    const dayCalls = api.calls.day.length;
+
+    doc.querySelector('[data-action=progress][data-delta="1"]').click();
+    await settle();
+
+    const row = doc.querySelector('.task[data-task-id="i1"]');
+    assert.equal(api.calls.day.length, dayCalls);
+    assert.equal(row.querySelector('.task-progress-fill').style.width, '100%');
+    assert.equal(row.querySelector('.task-progress-label').textContent, '2 из 2 · выполнено');
+    assert.ok(row.querySelector('.check.static.done') || row.querySelector('.check.check-button.done'));
+  });
+
+  it('keeps a skipped task without a progress bar or counter controls', async () => {
+    const api = createFakeApi({
+      day: dayWith([{ id: 'i1', seriesId: 's1', title: 'почта', progress: 0, targetCount: 1, status: 'skipped' }]),
+    });
+    const { doc } = await mount({ api });
+
+    const row = doc.querySelector('.task');
+    assert.ok(row.classList.contains('is-skipped'));
+    assert.equal(row.querySelector('.task-progress'), null);
+    assert.equal(row.querySelector('.counter-btn'), null);
+    assert.match(row.textContent, /пропущено/);
+  });
+
+  it('shows the bar and the label in a read-only day without counter controls', async () => {
+    const api = createFakeApi({
+      day: dayWith([{ id: 'i1', seriesId: 's1', title: 'зарядка', progress: 1, targetCount: 2, status: 'open' }], {
+        editable: false,
+      }),
+    });
+    const { doc } = await mount({ api });
+
+    const row = doc.querySelector('.task');
+    assert.equal(row.querySelector('.task-progress-label').textContent, '1 из 2');
+    assert.equal(row.querySelector('.task-progress-fill').style.width, '50%');
+    assert.equal(row.querySelector('.counter-btn'), null);
+    assert.ok(row.querySelector('.check.static'));
   });
 });

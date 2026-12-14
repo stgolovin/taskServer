@@ -72,7 +72,7 @@ Behaviour:
 
 - **Week strip** — seven days Monday–Sunday with a state dot (closed / open / empty), arrows for previous/next week and a «Сегодня» shortcut.
 - **Month panel** — a centered chevron button switches between week and month (down to expand, up to collapse). Month replaces the week strip; arrows change month, one «Сегодня» stays in the active calendar, and selecting a day returns to the week view.
-- **Day list** — tasks for the day. A single-completion task is a circle checkbox; a completed one gets a checkmark. A counter task shows `− 1/2 +`; reaching the target closes it, `−` reopens it. Task actions are ordered edit, skip, move, delete. A task note (if any) is shown under the title in one muted line.
+- **Day list** — tasks for the day. Every open/closed task has a thin progress line under the title: empty for a fresh single task, proportional for counters, full for a completed one. A completed task gets a filled seal check and a muted title; a counter row also shows «1 из 2» (or «2 из 2 · выполнено») under the line. Counter controls `−/+` sit in the action area; reaching the target closes the task and `−` reopens it. Task actions are ordered edit, skip, move, delete. A task note (if any) is shown under the progress line.
 - **Skip** — the `→` icon marks the instance skipped; it no longer blocks the day from closing. On today/yesterday «Вернуть» removes the skip.
 - **Create** — the add form is collapsed by default behind «Добавить задание»; title, target (1–10), repetition (once / daily / days of week / every N days / weekly goal), optional end date or number of repetitions, an optional «Напомнить в» time (`HH:MM`, empty = no reminder), an optional time of day (утро / день / вечер) and an optional note (up to 500 characters).
 - **Templates** — five one-tap presets (читать 20 мин, вода 8 стаканов, зарядка, прогулка, медитация) prefill the title, target, repetition and time of day; the user can edit anything before saving.
@@ -90,7 +90,7 @@ Behaviour:
 - **Settings** — `/profile` changes password, time zone and notifications: the daily push summary time, connecting this device and an iOS home-screen hint. Changing the zone affects future day boundaries only; past days keep their calendar dates.
 - **Password visibility** — every password field has an eye toggle that reveals or hides what is typed; `aria-label`, `title` and `aria-pressed` reflect the current state.
 - **Admin calendar** — the user card has a read-only week strip, day list grouped by time of day and weekly goals; `?date=YYYY-MM-DD` keeps the selected day in the URL.
-- **Mobile** — 320–430 px: 44 px tap targets, 16 px form fields, two-row week strip, admin cards instead of the table, safe-area insets via `viewport-fit=cover`; counter tasks give the title a full row and move `−/+` under it. Layout checks live in `test/e2e`.
+- **Mobile** — 320–430 px: 44 px tap targets, 16 px form fields, two-row week strip, admin cards instead of the table, safe-area insets via `viewport-fit=cover`; the progress line keeps the full title width, and counter tasks put `−/+` under the title (actions stay on the right). Layout checks live in `test/e2e`.
 - **PWA / push** — the app is installable on iOS 16.4+ (`manifest`, icons, service worker). In `/profile` the user can subscribe this device and pick a daily summary time; the worker sends one neutral reminder per local day. Delivery is verified on a real iPhone and Apple Watch (2026-12-12), while still best-effort and OS-dependent.
 
 Registration asks for the password twice; a mismatch is caught in the UI before the request is sent. Every user has a personal dashboard at `/users/:id` (own id only); admin pages remain the read-only calendar view.
@@ -282,7 +282,7 @@ npm run format:check    # Prettier
 
 First mobile run: `npx playwright install --with-deps chromium webkit`. Manual visual review: `VISUAL=1 npx playwright test test/e2e/visual.spec.js`.
 
-**480 node-тестов** и отдельная мобильная e2e-матрица:
+**487 node-тестов** и отдельная мобильная e2e-матрица:
 
 - `test/auth.test.js` — registration, login, rate limit (login and password change), sessions, passwords, time zone, notification settings (32).
 - `test/me.test.js` — self profile and statistics, session-only access, no foreign data.
@@ -300,7 +300,7 @@ First mobile run: `npx playwright install --with-deps chromium webkit`. Manual v
 - `test/unit/milestones.test.js` — read-only milestone thresholds derived from statistics and activity.
 - `test/unit/pull-to-refresh.test.js` — touch gesture thresholds, scrolled/interactive guards, cleanup.
 - `test/unit/{passwords,tokens,credentials,sessions,policy,stats,cookies,rateLimit,api,state,router}.test.js` — pure logic, reducers, client, router.
-- `test/integration/ui.test.js` — real `index.html` in jsdom: login/registration with TZ, week strip, counters, collapsible create form with reminder time, weekday chips, time of day, templates and note, day grouping, inline series editor and reminder badge, yesterday editing, read-only days, weekly goals, profile/password (including password visibility toggles), notifications UI, admin calendar, weekly metrics, per-task statistics, deletion scope, self profile and settings (109).
+- `test/integration/ui.test.js` — real `index.html` in jsdom: login/registration with TZ, week strip, counters, collapsible create form with reminder time, weekday chips, time of day, templates and note, day grouping, inline series editor and reminder badge, yesterday editing, read-only days, weekly goals, profile/password (including password visibility toggles), notifications UI, admin calendar, weekly metrics, per-task statistics, deletion scope, self profile and settings (116).
 - `test/static.test.js`, `test/db-wipe.test.js`, `test/errors.test.js`, `test/db-availability.test.js` — hosting, PWA assets, SPA fallbacks, wipe, 500/413 envelopes, Mongo preflight.
 - `test/e2e/*.spec.js` — Playwright: no horizontal scroll at 320/390/430, form fields 16 px, tap targets 44 px, weekday chips, time-of-day groups, template chips and milestones, pull-to-refresh, password visibility toggle, two-row week strip, admin cards/table breakpoint, M7, desktop hover, PWA manifest/service-worker registration; API is stubbed with `page.route`, Mongo not needed (107 passed / 46 skipped by project matrix).
 

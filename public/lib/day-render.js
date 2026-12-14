@@ -117,17 +117,74 @@ export function renderWeekStrip(doc, { weekDays, selected, today, hrefFor, today
   return fragment;
 }
 
+function staticCheck(doc, task) {
+  const done = task.status === 'closed';
+  return el(doc, 'span', {
+    class: `check static${done ? ' done' : ''}`,
+    title: done ? 'выполнено' : 'не выполнено',
+    'aria-hidden': 'true',
+  });
+}
+
+function progressBar(doc, task) {
+  const target = Math.max(1, Number(task.targetCount) || 1);
+  const progress = Math.min(target, Math.max(0, Number(task.progress) || 0));
+  const percent = Math.round((progress / target) * 100);
+  const bar = el(
+    doc,
+    'span',
+    {
+      class: 'task-progress',
+      role: 'progressbar',
+      'aria-valuemin': '0',
+      'aria-valuemax': String(target),
+      'aria-valuenow': String(progress),
+      'aria-label': `Выполнено ${progress} из ${target}`,
+    },
+    el(doc, 'span', { class: 'task-progress-fill', 'aria-hidden': 'true' }),
+  );
+  bar.firstElementChild.style.width = `${percent}%`;
+  return bar;
+}
+
+function progressLabel(doc, task) {
+  if (task.targetCount <= 1) return null;
+  const done = task.status === 'closed';
+  return el(doc, 'span', {
+    class: 'task-progress-label',
+    text: `${task.progress} из ${task.targetCount}${done ? ' · выполнено' : ''}`,
+  });
+}
+
+function counterControls(doc, task) {
+  return el(
+    doc,
+    'div',
+    { class: 'counter' },
+    el(doc, 'button', {
+      type: 'button',
+      class: 'counter-btn',
+      'data-action': 'progress',
+      'data-delta': '-1',
+      disabled: task.progress <= 0,
+      'aria-label': 'Минус одно выполнение',
+      text: '−',
+    }),
+    el(doc, 'button', {
+      type: 'button',
+      class: 'counter-btn',
+      'data-action': 'progress',
+      'data-delta': '1',
+      disabled: task.status === 'closed',
+      'aria-label': 'Плюс одно выполнение',
+      text: '+',
+    }),
+  );
+}
+
 function controlFor(doc, task, editable) {
-  if (!editable) {
-    if (task.targetCount === 1) {
-      return el(doc, 'span', {
-        class: `check static${task.status === 'closed' ? ' done' : ''}`,
-        title: task.status === 'closed' ? 'выполнено' : 'не выполнено',
-        'aria-hidden': 'true',
-      });
-    }
-    return el(doc, 'span', { class: 'counter-value', text: `${task.progress}/${task.targetCount}` });
-  }
+  if (task.status === 'skipped') return staticCheck(doc, task);
+  if (!editable) return staticCheck(doc, task);
 
   if (task.targetCount === 1) {
     const closed = task.status === 'closed';
@@ -142,30 +199,8 @@ function controlFor(doc, task, editable) {
     });
   }
 
-  return el(
-    doc,
-    'div',
-    { class: 'counter' },
-    el(doc, 'button', {
-      type: 'button',
-      class: 'counter-btn',
-      'data-action': 'progress',
-      'data-delta': '-1',
-      disabled: task.progress <= 0,
-      'aria-label': 'Минус одно выполнение',
-      text: '−',
-    }),
-    el(doc, 'span', { class: 'counter-value', text: `${task.progress}/${task.targetCount}` }),
-    el(doc, 'button', {
-      type: 'button',
-      class: 'counter-btn',
-      'data-action': 'progress',
-      'data-delta': '1',
-      disabled: task.status === 'closed',
-      'aria-label': 'Плюс одно выполнение',
-      text: '+',
-    }),
-  );
+  // Counter tasks have one visual check on the left and − / + in the tail.
+  return staticCheck(doc, task);
 }
 
 function deleteControls(doc, task, { deletingTaskId, today }) {
@@ -402,6 +437,11 @@ export function renderTaskRow(
     el(doc, 'span', { class: 'title', text: task.title }),
   );
   if (task.reminderTime) titleCell.append(reminderBadge(doc, task.reminderTime));
+  if (task.status !== 'skipped') {
+    titleCell.append(progressBar(doc, task));
+    const label = progressLabel(doc, task);
+    if (label) titleCell.append(label);
+  }
   if (task.note) titleCell.append(el(doc, 'span', { class: 'task-note', text: task.note }));
   item.append(titleCell);
 
@@ -416,38 +456,46 @@ export function renderTaskRow(
   }
 
   const deleting = deletingTaskId === task.id;
+  const tail = el(doc, 'div', { class: 'task-tail' });
 
   if (task.status === 'skipped') {
-    item.append(el(doc, 'span', { class: 'muted small', text: 'пропущено' }));
+    tail.append(el(doc, 'span', { class: 'muted small', text: 'пропущено' }));
 
-    const actions = deleting
-      ? deleteControls(doc, task, { deletingTaskId, today })
-      : deletable || editable
-        ? el(
-            doc,
-            'div',
-            { class: 'actions' },
-            editable || future ? editButton(doc) : null,
-            editable
-              ? el(doc, 'button', { type: 'button', class: 'action', 'data-action': 'unskip', text: 'Вернуть' })
-              : null,
-            deletable ? deleteButton(doc) : null,
-          )
-        : null;
+    if (deleting) {
+      tail.append(deleteControls(doc, task, { deletingTaskId, today }));
+    } else if (deletable || editable) {
+      tail.append(
+        el(
+          doc,
+          'div',
+          { class: 'actions' },
+          editable || future ? editButton(doc) : null,
+          editable
+            ? el(doc, 'button', { type: 'button', class: 'action', 'data-action': 'unskip', text: 'Вернуть' })
+            : null,
+          deletable ? deleteButton(doc) : null,
+        ),
+      );
+    }
 
-    if (actions) item.append(actions);
+    item.append(tail);
     return item;
   }
 
   if (!future && !editable) {
-    item.append(
-      el(doc, 'span', {
-        class: 'muted small',
-        text: task.status === 'closed' ? 'выполнено' : `осталось ${task.targetCount - task.progress}`,
-      }),
-    );
+    if (task.targetCount === 1) {
+      tail.append(
+        el(doc, 'span', {
+          class: 'muted small',
+          text: task.status === 'closed' ? 'выполнено' : `осталось ${task.targetCount - task.progress}`,
+        }),
+      );
+    }
+    if (tail.childElementCount) item.append(tail);
     return item;
   }
+
+  if (!deleting && editable && task.targetCount > 1) tail.append(counterControls(doc, task));
 
   let actions;
   if (deleting) {
@@ -476,7 +524,8 @@ export function renderTaskRow(
     actions = el(doc, 'div', { class: 'actions' }, ...controls);
   }
 
-  if (actions) item.append(actions);
+  if (actions) tail.append(actions);
+  if (tail.childElementCount) item.append(tail);
   return item;
 }
 
