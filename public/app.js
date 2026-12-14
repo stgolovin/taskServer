@@ -1,6 +1,7 @@
 import { createApi } from './lib/api.js';
 import { isValidDate, todayIn } from './lib/dates.js';
 import { createNav } from './lib/nav.js';
+import { createPullToRefresh } from './lib/pull-to-refresh.js';
 import { createRouter, matchRoute } from './lib/router.js';
 import { clearUser, readUser, writeUser } from './lib/session-cache.js';
 import { createStore, initialState, rootReducer } from './lib/state.js';
@@ -193,6 +194,7 @@ export function mountApp({
     else if (state.auth.status === 'anonymous') clearUser(win);
   });
 
+  createPullToRefresh({ window: win, document: doc, onRefresh: () => renderRoute(currentRoute) });
   void renderRoute(matchRoute(win.location.pathname));
   registerServiceWorker();
 

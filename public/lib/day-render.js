@@ -427,10 +427,10 @@ export function renderTaskRow(
             doc,
             'div',
             { class: 'actions' },
+            editable || future ? editButton(doc) : null,
             editable
               ? el(doc, 'button', { type: 'button', class: 'action', 'data-action': 'unskip', text: 'Вернуть' })
               : null,
-            editable || future ? editButton(doc) : null,
             deletable ? deleteButton(doc) : null,
           )
         : null;
@@ -459,6 +459,7 @@ export function renderTaskRow(
     actions = controls.length > 0 ? el(doc, 'div', { class: 'actions' }, ...controls) : null;
   } else {
     const controls = [
+      editButton(doc),
       task.status === 'open'
         ? el(doc, 'button', {
             type: 'button',
@@ -469,7 +470,6 @@ export function renderTaskRow(
             text: '→',
           })
         : null,
-      editButton(doc),
       movable ? moveButton(doc) : null,
       deletable ? deleteButton(doc) : null,
     ].filter(Boolean);

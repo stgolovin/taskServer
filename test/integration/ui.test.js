@@ -592,6 +592,16 @@ describe('day screen', () => {
     assert.equal(doc.querySelector('#day-list .task-group'), null);
   });
 
+  it('orders task actions as edit, skip, move, delete', async () => {
+    const api = createFakeApi({ day: makeDay() });
+    const { doc } = await mount({ api });
+
+    const actions = [...doc.querySelectorAll('#day-list .task .actions [data-action]')].map(
+      (node) => node.dataset.action,
+    );
+    assert.deepEqual(actions, ['edit-request', 'skip', 'move-request', 'delete-request']);
+  });
+
   it('rejects an invalid reminder time in the add form', async () => {
     const api = createFakeApi({ day: makeDay({ tasks: [] }) });
     const { doc } = await mount({ api });
