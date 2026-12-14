@@ -259,8 +259,64 @@ function seriesBreakdown(doc, series) {
   );
 }
 
+const MILESTONES = [
+  { id: 'streak-3', label: '3 дня подряд', kind: 'dayStreak', target: 3 },
+  { id: 'streak-7', label: '7 дней подряд', kind: 'dayStreak', target: 7 },
+  { id: 'streak-14', label: '14 дней подряд', kind: 'dayStreak', target: 14 },
+  { id: 'streak-30', label: '30 дней подряд', kind: 'dayStreak', target: 30 },
+  { id: 'streak-60', label: '60 дней подряд', kind: 'dayStreak', target: 60 },
+  { id: 'closed-10', label: 'Закрыто 10 дней', kind: 'closedDays', target: 10 },
+  { id: 'closed-30', label: 'Закрыто 30 дней', kind: 'closedDays', target: 30 },
+  { id: 'closed-60', label: 'Закрыто 60 дней', kind: 'closedDays', target: 60 },
+  { id: 'weekly-2', label: '2 недели подряд', kind: 'weeklyStreak', target: 2 },
+  { id: 'weekly-4', label: '4 недели подряд', kind: 'weeklyStreak', target: 4 },
+  { id: 'weekly-8', label: '8 недель подряд', kind: 'weeklyStreak', target: 8 },
+];
+
+/** Read-only milestones derived from existing statistics and activity. */
+export function buildMilestones(stats, activity) {
+  const closedDays = (activity?.days ?? []).filter((day) => day.status === 'closed').length;
+  const values = {
+    dayStreak: stats?.streakDays ?? 0,
+    closedDays,
+    weeklyStreak: stats?.weeklyStreak ?? 0,
+  };
+
+  return MILESTONES.map((milestone) => {
+    const value = values[milestone.kind] ?? 0;
+    return { ...milestone, value, achieved: value >= milestone.target };
+  });
+}
+
+function milestones(doc, stats, activity) {
+  if (!stats) return null;
+
+  const all = buildMilestones(stats, activity);
+  const earned = all.filter((milestone) => milestone.achieved);
+  const next = all.find((milestone) => !milestone.achieved);
+
+  return section(
+    doc,
+    'Вехи',
+    earned.length > 0
+      ? el(
+          doc,
+          'ul',
+          { class: 'milestones' },
+          ...earned.map((milestone) => el(doc, 'li', { class: 'milestone is-earned', text: milestone.label })),
+        )
+      : el(doc, 'p', { class: 'dashboard-empty', text: 'Пока нет вех — продолжайте отмечать задания.' }),
+    next
+      ? el(doc, 'p', {
+          class: 'dashboard-hint milestone-next',
+          text: `Следующая цель: ${next.label} (${next.value}/${next.target})`,
+        })
+      : null,
+  );
+}
+
 /** Dashboard sections for the personal profile. Read-only and dependency-free. */
-export function renderDashboard(doc, activity, series = []) {
+export function renderDashboard(doc, activity, series = [], stats = null) {
   if (!activity || !Array.isArray(activity.days)) {
     return el(doc, 'p', { class: 'dashboard-empty', text: 'Пока нет данных.' });
   }
@@ -269,6 +325,7 @@ export function renderDashboard(doc, activity, series = []) {
     doc,
     'div',
     { class: 'dashboard' },
+    milestones(doc, stats, activity),
     heatmap(doc, activity),
     dailyChart(doc, activity),
     weeklyGoals(doc, activity),

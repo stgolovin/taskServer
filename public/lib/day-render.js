@@ -281,6 +281,19 @@ function editForm(doc, task, { error = null } = {}) {
         value: String(task.targetCount),
       }),
     ),
+    el(
+      doc,
+      'label',
+      { class: 'form-field grow' },
+      'Заметка',
+      el(doc, 'input', {
+        name: 'note',
+        type: 'text',
+        maxlength: '500',
+        placeholder: 'необязательно',
+        value: task.note ?? '',
+      }),
+    ),
     el(doc, 'label', { class: 'form-field' }, 'Напомнить в', reminder),
     el(
       doc,
@@ -382,9 +395,15 @@ export function renderTaskRow(
   });
 
   item.append(controlFor(doc, task, editable));
-  const title = el(doc, 'span', { class: 'title', text: task.title });
-  if (task.reminderTime) title.append(reminderBadge(doc, task.reminderTime));
-  item.append(title);
+  const titleCell = el(
+    doc,
+    'span',
+    { class: 'task-title-cell' },
+    el(doc, 'span', { class: 'title', text: task.title }),
+  );
+  if (task.reminderTime) titleCell.append(reminderBadge(doc, task.reminderTime));
+  if (task.note) titleCell.append(el(doc, 'span', { class: 'task-note', text: task.note }));
+  item.append(titleCell);
 
   if (editingTaskId === task.id) {
     item.append(editForm(doc, task, { error: editError }));

@@ -22,6 +22,14 @@ const REPEAT_OPTIONS = [
 const WEEKDAYS = ['понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота', 'воскресенье'];
 const SHORT_WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
+const TEMPLATES = [
+  { label: 'Читать 20 мин', title: 'Читать 20 минут', targetCount: 1, timeOfDay: 'evening' },
+  { label: 'Вода 8 стаканов', title: 'Пить воду', targetCount: 8, timeOfDay: 'day' },
+  { label: 'Зарядка', title: 'Зарядка', targetCount: 1, timeOfDay: 'morning' },
+  { label: 'Прогулка', title: 'Прогулка', targetCount: 1, timeOfDay: 'day' },
+  { label: 'Медитация', title: 'Медитация', targetCount: 1, timeOfDay: 'morning' },
+];
+
 function option(doc, value, label) {
   return el(doc, 'option', { value, text: label });
 }
@@ -125,6 +133,14 @@ export function createDayView(doc, handlers = {}) {
       'aria-label': 'Сколько раз выполнить',
     });
 
+    const note = el(doc, 'input', {
+      id: 'add-note',
+      type: 'text',
+      maxlength: '500',
+      placeholder: 'необязательно',
+      'aria-label': 'Заметка к заданию',
+    });
+
     const repeat = el(
       doc,
       'select',
@@ -208,6 +224,7 @@ export function createDayView(doc, handlers = {}) {
     );
     const reminderField = el(doc, 'label', { class: 'form-field' }, 'Напомнить в', reminder);
     const timeOfDayField = el(doc, 'label', { class: 'form-field' }, 'Время дня', timeOfDay);
+    const noteField = el(doc, 'label', { class: 'form-field grow' }, 'Заметка', note);
     const endField = el(
       doc,
       'fieldset',
@@ -224,12 +241,42 @@ export function createDayView(doc, handlers = {}) {
       hidden: true,
     });
 
+    const templateButtons = TEMPLATES.map((template) =>
+      el(doc, 'button', {
+        type: 'button',
+        class: 'template-chip',
+        'aria-label': `Шаблон: ${template.title}`,
+        title: template.title,
+        text: template.label,
+      }),
+    );
+    for (const [index, button] of templateButtons.entries()) {
+      button.addEventListener('click', () => {
+        const template = TEMPLATES[index];
+        titleInput.value = template.title;
+        target.value = String(template.targetCount);
+        repeat.value = 'daily';
+        timeOfDay.value = template.timeOfDay;
+        syncFields();
+        titleInput.focus();
+      });
+    }
+    const templatesRow = el(
+      doc,
+      'div',
+      { class: 'add-templates' },
+      el(doc, 'span', { class: 'add-templates-label', text: 'Шаблоны' }),
+      ...templateButtons,
+    );
+
     const formEl = el(
       doc,
       'form',
       { id: 'add-task', class: 'add-form', autocomplete: 'off' },
+      templatesRow,
       el(doc, 'label', { class: 'form-field grow' }, 'Задание', titleInput),
       el(doc, 'label', { class: 'form-field small-field' }, 'Цель', target),
+      noteField,
       el(doc, 'label', { class: 'form-field' }, 'Повторение', repeat),
       weekdaysField,
       intervalField,
@@ -296,6 +343,7 @@ export function createDayView(doc, handlers = {}) {
       if (repeat.value === 'every_n_days') body.recurrence.intervalDays = Number(interval.value);
       if (parsedReminder.value) body.reminderTime = parsedReminder.value;
       if (timeOfDay.value) body.timeOfDay = timeOfDay.value;
+      if (note.value.trim()) body.note = note.value.trim();
       if (endDate.value) body.recurrence.endDate = endDate.value;
       if (endCount.value) body.recurrence.maxOccurrences = Number(endCount.value);
       handlers.onAdd?.(date, body);
@@ -572,6 +620,7 @@ export function createDayView(doc, handlers = {}) {
         targetCount,
         reminderTime: parsedReminder.value,
         timeOfDay: editForm.querySelector('[name=timeOfDay]')?.value || null,
+        note: editForm.querySelector('[name=note]')?.value.trim() || null,
       });
       return;
     }

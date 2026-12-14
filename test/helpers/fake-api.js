@@ -369,6 +369,7 @@ export function createFakeApi({
           status: 'open',
           reminderTime: body.reminderTime ?? null,
           timeOfDay: body.timeOfDay ?? null,
+          note: body.note ?? null,
           completedAt: null,
         });
         recompute(state.day);
@@ -400,6 +401,7 @@ export function createFakeApi({
           if (patch.targetCount !== undefined) task.targetCount = patch.targetCount;
           if (patch.reminderTime !== undefined) task.reminderTime = patch.reminderTime;
           if (patch.timeOfDay !== undefined) task.timeOfDay = patch.timeOfDay;
+          if (patch.note !== undefined) task.note = patch.note;
         }
         recompute(state.day);
         return { id, ...patch };

@@ -169,6 +169,7 @@ describe('series validation', () => {
       targetCount: 2,
       reminderTime: null,
       timeOfDay: null,
+      note: null,
       recurrence: {
         type: 'daily',
         startDate: '2026-11-22',
@@ -218,6 +219,24 @@ describe('series validation', () => {
 
     const cleared = validateSeries({ title: 'x', timeOfDay: '', recurrence: { type: 'daily' } }, { today });
     assert.equal(cleared.timeOfDay, null);
+  });
+
+  it('validates and trims the optional note', () => {
+    const result = validateSeries(
+      { title: 'x', note: '  читать перед сном  ', recurrence: { type: 'daily' } },
+      { today },
+    );
+    assert.equal(result.note, 'читать перед сном');
+
+    const cleared = validateSeries({ title: 'x', note: '   ', recurrence: { type: 'daily' } }, { today });
+    assert.equal(cleared.note, null);
+
+    for (const value of ['x'.repeat(501), 5]) {
+      assert.throws(
+        () => validateSeries({ title: 'x', note: value, recurrence: { type: 'daily' } }, { today }),
+        (error) => error.details?.[0]?.field === 'note',
+      );
+    }
   });
 
   it('defaults target to one and start date to today', () => {

@@ -396,6 +396,29 @@ describe('days API', { skip: skipReason }, () => {
     assert.equal(invalid.body.error.details[0].field, 'timeOfDay');
   });
 
+  it('creates, exposes and clears a note', async () => {
+    await createUser('alice');
+    const agent = await login('alice');
+
+    const created = await agent
+      .post('/api/days/2026-11-22/tasks')
+      .send({ title: 'чтение', note: '  читать перед сном  ', recurrence: { type: 'daily' } })
+      .expect(201);
+    assert.equal(created.body.data.note, 'читать перед сном');
+
+    const day = await agent.get('/api/days/2026-11-22').expect(200);
+    assert.equal(day.body.data.tasks[0].note, 'читать перед сном');
+
+    const cleared = await agent.patch(`/api/series/${created.body.data.id}`).send({ note: null }).expect(200);
+    assert.equal(cleared.body.data.note, null);
+
+    const invalid = await agent
+      .patch(`/api/series/${created.body.data.id}`)
+      .send({ note: 'x'.repeat(501) })
+      .expect(400);
+    assert.equal(invalid.body.error.details[0].field, 'note');
+  });
+
   it('stops a series from today, keeping the past', async () => {
     const alice = await createUser('alice');
     const series = await insertSeries(alice, { recurrence: { type: 'daily', startDate: '2026-11-20' } });

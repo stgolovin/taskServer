@@ -11,6 +11,7 @@ const INTERVAL_MAX = 365;
 const OCCURRENCES_MIN = 1;
 const OCCURRENCES_MAX = 1000;
 const TITLE_MAX = 200;
+const NOTE_MAX = 500;
 const TIME_OF_DAY_VALUES = Object.freeze(['morning', 'day', 'evening']);
 
 function invalid(details) {
@@ -162,6 +163,20 @@ export function validateSeries(input, { today } = {}) {
     }
   }
 
+  let note = null;
+  if (input.note !== undefined && input.note !== null && input.note !== '') {
+    if (typeof input.note !== 'string') {
+      details.push({ field: 'note', message: 'Заметка должна быть строкой' });
+    } else {
+      const trimmed = input.note.trim();
+      if (trimmed.length > NOTE_MAX) {
+        details.push({ field: 'note', message: `Заметка: максимум ${NOTE_MAX} символов` });
+      } else {
+        note = trimmed || null;
+      }
+    }
+  }
+
   const rule = input.recurrence;
   const normalized = {
     type: null,
@@ -251,5 +266,5 @@ export function validateSeries(input, { today } = {}) {
 
   if (details.length) throw invalid(details);
 
-  return { title, targetCount, reminderTime, timeOfDay, recurrence: normalized };
+  return { title, targetCount, reminderTime, timeOfDay, note, recurrence: normalized };
 }

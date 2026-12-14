@@ -15,6 +15,7 @@ test('self dashboard shows KPI, heatmap, chart, weekly goals and series stats', 
   await expect(page.locator('.week-bar-row')).toHaveCount(12);
   await expect(page.locator('.series-row')).toHaveCount(2);
   await expect(page.locator('.series-name').first()).toHaveText('Почистить зубы');
+  await expect(page.locator('.milestone.is-earned')).toHaveCount(2);
   await expectNoHorizontalOverflow(page);
 });
 

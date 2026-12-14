@@ -25,7 +25,7 @@ function summarize(instances) {
   return { total, closed, skipped, open: total - closed - skipped };
 }
 
-function toTaskView(instance, { recurrenceType = null, reminderTime = null, timeOfDay = null } = {}) {
+function toTaskView(instance, { recurrenceType = null, reminderTime = null, timeOfDay = null, note = null } = {}) {
   return {
     id: hex(instance._id),
     seriesId: String(instance.seriesId),
@@ -37,6 +37,7 @@ function toTaskView(instance, { recurrenceType = null, reminderTime = null, time
     recurrenceType,
     reminderTime,
     timeOfDay,
+    note,
     completedAt: iso(instance.closedAt),
   };
 }
@@ -146,6 +147,7 @@ export function createDayService({
           recurrenceType: doc.recurrence?.type ?? null,
           reminderTime: doc.reminderTime ?? null,
           timeOfDay: doc.timeOfDay ?? null,
+          note: doc.note ?? null,
         },
       ]),
     );

@@ -526,6 +526,38 @@ describe('day screen', () => {
     assert.equal(api.calls.create[0].body.timeOfDay, 'morning');
   });
 
+  it('creates tasks with a note and shows it on the row', async () => {
+    const api = createFakeApi({ day: makeDay({ tasks: [] }) });
+    const { doc } = await mount({ api });
+
+    doc.getElementById('add-title').value = 'чтение';
+    doc.getElementById('add-note').value = '  читать перед сном  ';
+    submit(doc, '#add-task');
+    await settle();
+
+    assert.equal(api.calls.create[0].body.note, 'читать перед сном');
+    assert.match(doc.querySelector('#day-list .task-note').textContent, /читать перед сном/);
+  });
+
+  it('prefills the form from a template', async () => {
+    const api = createFakeApi({ day: makeDay({ tasks: [] }) });
+    const { doc } = await mount({ api });
+
+    const templates = doc.querySelectorAll('.template-chip');
+    assert.equal(templates.length, 5);
+    templates[0].click();
+
+    assert.equal(doc.getElementById('add-title').value, 'Читать 20 минут');
+    assert.equal(doc.getElementById('add-target').value, '1');
+    assert.equal(doc.getElementById('add-repeat').value, 'daily');
+    assert.equal(doc.getElementById('add-time-of-day').value, 'evening');
+
+    submit(doc, '#add-task');
+    await settle();
+    assert.equal(api.calls.create[0].body.title, 'Читать 20 минут');
+    assert.equal(api.calls.create[0].body.timeOfDay, 'evening');
+  });
+
   it('groups day tasks by time of day', async () => {
     const day = makeDay({
       tasks: [
@@ -599,14 +631,25 @@ describe('day screen', () => {
     form.querySelector('[name=target]').value = '3';
     form.querySelector('[name=reminder]').value = '7:05';
     form.querySelector('[name=timeOfDay]').value = 'evening';
+    form.querySelector('[name=note]').value = 'новая заметка';
     fire(form, 'submit');
     await settle();
 
     assert.deepEqual(api.calls.updateSeries, [
-      ['s1', { title: 'новое имя', targetCount: 3, reminderTime: '07:05', timeOfDay: 'evening' }],
+      [
+        's1',
+        {
+          title: 'новое имя',
+          targetCount: 3,
+          reminderTime: '07:05',
+          timeOfDay: 'evening',
+          note: 'новая заметка',
+        },
+      ],
     ]);
     assert.match(doc.getElementById('day-list').textContent, /новое имя/);
     assert.match(doc.querySelector('#day-list .task-reminder').textContent, /07:05/);
+    assert.match(doc.querySelector('#day-list .task-note').textContent, /новая заметка/);
     assert.deepEqual(
       [...doc.querySelectorAll('#day-list .task-group-title')].map((node) => node.textContent),
       ['Вечер'],
@@ -1103,6 +1146,9 @@ describe('self profile', () => {
     assert.equal(doc.querySelectorAll('#self-content .series-row').length, 2);
     assert.match(doc.getElementById('self-content').textContent, /Почистить зубы/);
     assert.match(doc.getElementById('self-content').textContent, /серия 5/);
+    assert.match(doc.getElementById('self-content').textContent, /Вехи/);
+    assert.equal(doc.querySelectorAll('#self-content .milestone.is-earned').length, 2);
+    assert.match(doc.getElementById('self-content').textContent, /7 дней подряд/);
     assert.equal(api.calls.meDashboard, 1);
   });
 

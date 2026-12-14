@@ -20,7 +20,7 @@ test('all add-form controls are at least 16px', async ({ page }) => {
   await openAddForm(page);
 
   const controls = page.locator('#add-task input:visible, #add-task select:visible');
-  await expect(controls).toHaveCount(8);
+  await expect(controls).toHaveCount(9);
   for (const control of await controls.all()) {
     expect(await fontSize(control)).toBe('16px');
     await expectTapTarget(control);
@@ -63,6 +63,15 @@ test('weekday chips are 44px tap targets and toggle on mobile', async ({ page })
   await monday.click();
   await expect(monday).toHaveAttribute('aria-pressed', 'true');
   await expectNoHorizontalOverflow(page);
+});
+
+test('template chips are 44px on mobile', async ({ page }) => {
+  test.skip(test.info().project.name === DESKTOP, 'mobile requirement');
+  await openAddForm(page);
+
+  const chips = page.locator('.template-chip');
+  await expect(chips).toHaveCount(5);
+  for (const chip of await chips.all()) await expectTapTarget(chip);
 });
 
 test('mobile form labels are at least 12px', async ({ page }) => {

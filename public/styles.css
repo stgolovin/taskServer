@@ -283,6 +283,20 @@ input[type='password']:focus-visible {
     opacity var(--ease);
 }
 
+.task-title-cell {
+  display: block;
+  min-width: 0;
+}
+
+.task-note {
+  display: block;
+  margin-top: 0.12rem;
+  color: var(--muted);
+  font-size: 0.7rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
 .title:hover {
   color: var(--seal);
 }
@@ -1024,6 +1038,47 @@ input[type='password']:focus-visible {
   margin-top: 2rem;
   padding-top: 1.2rem;
   border-top: 1px solid var(--line);
+}
+
+.add-templates {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.add-templates-label {
+  color: var(--muted);
+  font-size: 0.6rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.template-chip {
+  padding: 0.22rem 0.45rem;
+  font-family: var(--font-sans);
+  font-size: 0.7rem;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 1px;
+  cursor: pointer;
+  transition:
+    color var(--ease),
+    border-color var(--ease);
+}
+
+.template-chip:hover {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
+@media (max-width: 34rem) {
+  .template-chip {
+    min-height: var(--tap);
+    font-size: var(--label-font);
+  }
 }
 
 .form-field {
@@ -1925,6 +1980,34 @@ input[type='time']:focus {
   color: var(--muted);
   font-size: 0.66rem;
   letter-spacing: 0.02em;
+}
+
+/* ---------- milestones ---------- */
+.milestones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.milestone {
+  padding: 0.2rem 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 1px;
+  color: var(--ink-soft);
+  font-size: 0.68rem;
+  letter-spacing: 0.02em;
+}
+
+.milestone.is-earned {
+  color: var(--seal);
+  border-color: var(--seal);
+}
+
+.milestone-next {
+  margin-top: 0.55rem;
 }
 
 /* ---------- move form ---------- */

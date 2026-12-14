@@ -20,6 +20,6 @@ export function renderSelfProfile(doc, { user, stats, activity = null, series = 
     ),
     el(doc, 'h4', { class: 'dashboard-title', text: 'Обзор' }),
     renderStatsGrid(doc, stats, { lastLoginAt: user.lastLoginAt }),
-    renderDashboard(doc, activity, series),
+    renderDashboard(doc, activity, series, stats),
   );
 }

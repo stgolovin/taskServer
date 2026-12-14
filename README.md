@@ -70,9 +70,11 @@ Behaviour:
 
 - **Week strip** — seven days Monday–Sunday with a state dot (closed / open / empty), arrows for previous/next week and a «Сегодня» shortcut.
 - **Month panel** — a centered chevron button switches between week and month (down to expand, up to collapse). Month replaces the week strip; arrows change month, one «Сегодня» stays in the active calendar, and selecting a day returns to the week view.
-- **Day list** — tasks for the day. A single-completion task is a circle checkbox; a completed one gets a checkmark. A counter task shows `− 1/2 +`; reaching the target closes it, `−` reopens it.
+- **Day list** — tasks for the day. A single-completion task is a circle checkbox; a completed one gets a checkmark. A counter task shows `− 1/2 +`; reaching the target closes it, `−` reopens it. A task note (if any) is shown under the title in one muted line.
 - **Skip** — the `→` icon marks the instance skipped; it no longer blocks the day from closing. On today/yesterday «Вернуть» removes the skip.
-- **Create** — the add form is collapsed by default behind «Добавить задание»; title, target (1–10), repetition (once / daily / days of week / every N days / weekly goal), optional end date or number of repetitions, an optional «Напомнить в» time (`HH:MM`, empty = no reminder) and an optional time of day (утро / день / вечер).
+- **Create** — the add form is collapsed by default behind «Добавить задание»; title, target (1–10), repetition (once / daily / days of week / every N days / weekly goal), optional end date or number of repetitions, an optional «Напомнить в» time (`HH:MM`, empty = no reminder), an optional time of day (утро / день / вечер) and an optional note (up to 500 characters).
+- **Templates** — five one-tap presets (читать 20 мин, вода 8 стаканов, зарядка, прогулка, медитация) prefill the title, target, repetition and time of day; the user can edit anything before saving.
+- **Notes** — a series can carry a short note (up to 500 characters), shown under the title in one muted line and editable from the inline series editor.
 - **Days of week** — a weekly task can run on any set of weekdays chosen as seven chips (default: the weekday of the current day). One selected day is stored as the legacy `weekly` rule, several as `weekly_days`; at least one day is required.
 - **Time of day** — a series can be marked as утро / день / вечер. The day screen and the read-only admin day group tasks into those sections (empty ones are hidden); when no task has a time, the list stays flat.
 - **Per-task reminders** — a series can carry a local reminder time. The worker materialises the user's day and sends one push per still-open task at that time (a closed or skipped occurrence is never reminded). The task row shows a small clock + time while the reminder is active. The daily summary remains a separate setting.
@@ -80,8 +82,8 @@ Behaviour:
 - **Day completed** — when every task is actually done, a hanko-style «день закрыт» seal stamps briefly over the page; skipped tasks do not trigger it.
 - **Deleting tasks** — `×` on today or a future day asks whether to delete only that occurrence or the whole series from that date. Works for open, closed and skipped tasks; past days stay read-only.
 - **Moving tasks** — open tasks on today/future days have a `↗` action. It opens an inline date field; only another today/future date is allowed. Moves one occurrence, not the series; the old day keeps a tombstone for recurring tasks.
-- **Editing** — today and yesterday are editable until the end of today (user's time zone); older days are read-only. Yesterday also allows skip/unskip. Future days can be planned but not marked before they arrive. Deleting is available for today and future days only. The `✎` action opens an inline series editor (title, target, reminder time, time of day): open today/future occurrences follow the edit, closed and past ones keep their snapshots. The reminder time field accepts `H:MM`/`HH:MM` and is normalised; leaving it empty and saving turns the reminder off.
-- **Profile** — `/users/:id` shows your role, time zone, registration date, statistics (day, streaks, weekly goals), a 12-week activity heatmap, a 30-day closed-task chart, weekly-goal history and 30-day per-task completion with current/best streaks. Only your own id is accessible; other ids redirect to your profile.
+- **Editing** — today and yesterday are editable until the end of today (user's time zone); older days are read-only. Yesterday also allows skip/unskip. Future days can be planned but not marked before they arrive. Deleting is available for today and future days only. The `✎` action opens an inline series editor (title, target, reminder time, time of day, note): open today/future occurrences follow the edit, closed and past ones keep their snapshots. The reminder time field accepts `H:MM`/`HH:MM` and is normalised; leaving it empty and saving turns the reminder off.
+- **Profile** — `/users/:id` shows your role, time zone, registration date, statistics (day, streaks, weekly goals), milestones (streak and closed-day badges computed read-only, plus the next goal), a 12-week activity heatmap, a 30-day closed-task chart, weekly-goal history and 30-day per-task completion with current/best streaks. Only your own id is accessible; other ids redirect to your profile.
 - **Settings** — `/profile` changes password, time zone and notifications: the daily push summary time, connecting this device and an iOS home-screen hint. Changing the zone affects future day boundaries only; past days keep their calendar dates.
 - **Password visibility** — every password field has an eye toggle that reveals or hides what is typed; `aria-label`, `title` and `aria-pressed` reflect the current state.
 - **Admin calendar** — the user card has a read-only week strip, day list grouped by time of day and weekly goals; `?date=YYYY-MM-DD` keeps the selected day in the URL.
@@ -145,7 +147,7 @@ Push itself is sent by the reminder worker, not by an HTTP request: one neutral 
 | `GET` | `/api/weeks/:week` | session / service | weekly goals (`YYYY-Www`) |
 | `PATCH` | `/api/week-instances/:id` | session / service | `{ status: "closed" \| "open" }` |
 | `GET` | `/api/series` | session / service | active and stopped series |
-| `PATCH` | `/api/series/:id` | session / service | title / target / `reminderTime` / `timeOfDay` / recurrence; open today/future instances and future materialisation follow, closed/past keep snapshots |
+| `PATCH` | `/api/series/:id` | session / service | title / target / `reminderTime` / `timeOfDay` / `note` / recurrence; open today/future instances and future materialisation follow, closed/past keep snapshots |
 | `DELETE` | `/api/series/:id` | session / service | stop from today, keep the past |
 | `DELETE` | `/api/series/:id?from=YYYY-MM-DD` | session / service | stop from that date (today or future), keep earlier days |
 
@@ -158,7 +160,7 @@ Day response:
     "today": "2026-11-22",
     "editable": true,
     "tasks": [
-      { "id": "…", "seriesId": "…", "title": "почистить зубы", "progress": 1, "targetCount": 2, "status": "open", "recurrenceType": "daily", "reminderTime": "08:30", "timeOfDay": "morning" }
+      { "id": "…", "seriesId": "…", "title": "почистить зубы", "progress": 1, "targetCount": 2, "status": "open", "recurrenceType": "daily", "reminderTime": "08:30", "timeOfDay": "morning", "note": "читать перед сном" }
     ],
     "weeklyGoals": [],
     "summary": { "total": 1, "closed": 0, "skipped": 0, "open": 1 },
@@ -194,7 +196,7 @@ Rules:
 
 Types: `once`, `daily`, `weekly` (single `weekday`, 0 = Monday), `weekly_days` (a sorted `weekdays` array, 0 = Monday), `every_n_days` (`intervalDays` 2–365), `weekly_flexible` (a weekly goal). `endDate` and `maxOccurrences` are optional; if both are set, the series ends on whichever comes first. `startDate` is forced to the day in the URL. A single selected day in the UI is stored as `weekly`; `weekly_days` is used for two or more days.
 
-`reminderTime` is a series-level setting (`HH:MM`, local time), not part of the recurrence rule; send it together with `title`/`targetCount` on create or update. `null` or `""` clears it. `timeOfDay` is also a series-level setting: `morning`, `day`, `evening`, or `null`/`""` for no group.
+`reminderTime` is a series-level setting (`HH:MM`, local time), not part of the recurrence rule; send it together with `title`/`targetCount` on create or update. `null` or `""` clears it. `timeOfDay` (`morning`, `day`, `evening`, or `null`/`""`) and `note` (string up to 500 characters, `null`/`""` clears) are series-level settings too.
 
 ### Admin
 
@@ -277,25 +279,26 @@ npm run format:check    # Prettier
 
 First mobile run: `npx playwright install --with-deps chromium webkit`. Manual visual review: `VISUAL=1 npx playwright test test/e2e/visual.spec.js`.
 
-**465 node-тестов** и отдельная мобильная e2e-матрица:
+**473 node-теста** и отдельная мобильная e2e-матрица:
 
 - `test/auth.test.js` — registration, login, rate limit (login and password change), sessions, passwords, time zone, notification settings (32).
 - `test/me.test.js` — self profile and statistics, session-only access, no foreign data.
 - `test/admin.test.js` — access matrix, batched day/weekly statistics, read-only days/weeks, admin invariants, user management (15).
-- `test/days.test.js` — materialisation, recurrence dates (including multi-weekday), counters (including parallel +1), yesterday editing, skip/unskip, series edits/stops, reminder time, time of day, weekly goals, CSRF, service-key mutations, isolation, time zone, DST and `:30/:45` boundaries (45).
+- `test/days.test.js` — materialisation, recurrence dates (including multi-weekday), counters (including parallel +1), yesterday editing, skip/unskip, series edits/stops, reminder time, time of day, notes, weekly goals, CSRF, service-key mutations, isolation, time zone, DST and `:30/:45` boundaries (46).
 - `test/push.test.js` — push subscriptions API: VAPID config, ownership, validation, device cap, idempotent re-subscribe, cleanup.
 - `test/reminders.test.js` — reminder selection: daily summary and per-task reminders, local time zone, summary/task time, materialisation, de-duplication, empty/closed tasks, expired devices, retry cap.
-- `test/unit/{time,recurrence}.test.js` — calendar math, ISO weeks, time zones, all recurrence rules (single and multi-weekday), reminder-time and time-of-day validation (41).
+- `test/unit/{time,recurrence}.test.js` — calendar math, ISO weeks, time zones, all recurrence rules (single and multi-weekday), reminder-time and time-of-day validation (42).
 - `test/unit/{notifications,push-sender,push-client,password-field,reminder-time}.test.js` — notification settings, web-push failure classification, browser push helpers, password visibility toggle, reminder-time parsing/normalisation.
 - `test/unit/dst.test.js` — DST transitions and half/quarter-hour zones.
 - `test/unit/config.test.js` — env validation and defaults (including VAPID combinations).
 - `test/unit/repo-bulk.test.js` — duplicate-key and non-duplicate bulk upsert paths.
 - `test/unit/profile.test.js`, `test/unit/auth-service.test.js` — profile envelopes and auth error propagation.
 - `test/unit/date-parity.test.js` — one contract for client and server date helpers.
+- `test/unit/milestones.test.js` — read-only milestone thresholds derived from statistics and activity.
 - `test/unit/{passwords,tokens,credentials,sessions,policy,stats,cookies,rateLimit,api,state,router}.test.js` — pure logic, reducers, client, router.
-- `test/integration/ui.test.js` — real `index.html` in jsdom: login/registration with TZ, week strip, counters, collapsible create form with reminder time, weekday chips and time of day, day grouping, inline series editor and reminder badge, yesterday editing, read-only days, weekly goals, profile/password (including password visibility toggles), notifications UI, admin calendar, weekly metrics, per-task statistics, deletion scope, self profile and settings (105).
+- `test/integration/ui.test.js` — real `index.html` in jsdom: login/registration with TZ, week strip, counters, collapsible create form with reminder time, weekday chips, time of day, templates and note, day grouping, inline series editor and reminder badge, yesterday editing, read-only days, weekly goals, profile/password (including password visibility toggles), notifications UI, admin calendar, weekly metrics, per-task statistics, deletion scope, self profile and settings (107).
 - `test/static.test.js`, `test/db-wipe.test.js`, `test/errors.test.js`, `test/db-availability.test.js` — hosting, PWA assets, SPA fallbacks, wipe, 500/413 envelopes, Mongo preflight.
-- `test/e2e/*.spec.js` — Playwright: no horizontal scroll at 320/390/430, form fields 16 px, tap targets 44 px, weekday chips, time-of-day groups, password visibility toggle, two-row week strip, admin cards/table breakpoint, M7, desktop hover, PWA manifest/service-worker registration; API is stubbed with `page.route`, Mongo not needed (103 passed / 44 skipped by project matrix).
+- `test/e2e/*.spec.js` — Playwright: no horizontal scroll at 320/390/430, form fields 16 px, tap targets 44 px, weekday chips, time-of-day groups, template chips and milestones, password visibility toggle, two-row week strip, admin cards/table breakpoint, M7, desktop hover, PWA manifest/service-worker registration; API is stubbed with `page.route`, Mongo not needed (105 passed / 45 skipped by project matrix).
 
 ## Project layout
 
