@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import request from 'supertest';
-import { createApp } from '../src/app.js';
-import { createLogger } from '../src/lib/logger.js';
+import { createApp } from '../src/app.ts';
+import { createLogger } from '../src/lib/logger.ts';
 
 const logger = createLogger({ level: 'error', stream: { write() {} } });
 

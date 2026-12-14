@@ -5,7 +5,7 @@ import {
   isValidSummaryTime,
   normalizeNotificationSettings,
   timeToMinutes,
-} from '../../src/domain/notifications.js';
+} from '../../src/domain/notifications.ts';
 
 describe('notification settings', () => {
   it('falls back to disabled at 09:00 for legacy users', () => {

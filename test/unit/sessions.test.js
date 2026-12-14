@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { hashToken } from '../../src/auth/tokens.js';
-import { SESSION_TTL_MS, createSessionService } from '../../src/auth/sessions.js';
+import { hashToken } from '../../src/auth/tokens.ts';
+import { SESSION_TTL_MS, createSessionService } from '../../src/auth/sessions.ts';
 
 function memoryRepo() {
   const rows = new Map();

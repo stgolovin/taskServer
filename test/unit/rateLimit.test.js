@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { createLoginLimiter } from '../../src/auth/rateLimit.js';
+import { createLoginLimiter } from '../../src/auth/rateLimit.ts';
 
 function setup({ limit = 3, windowMs = 60_000 } = {}) {
   let now = new Date('2026-11-22T10:00:00.000Z').getTime();

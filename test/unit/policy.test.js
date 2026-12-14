@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { can } from '../../src/policy.js';
+import { can } from '../../src/policy.ts';
 
 const admin = (id) => ({ type: 'user', id, role: 'admin' });
 const user = (id) => ({ type: 'user', id, role: 'user' });

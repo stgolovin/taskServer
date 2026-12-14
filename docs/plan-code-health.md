@@ -328,7 +328,7 @@
 - C1 (CI) — в [plan-release.md](plan-release.md).
 - C3 (Playwright) — общий E2E отклонён; mobile layout-тесты разрешены точечно ([plan-mobile.md](plan-mobile.md)).
 - Новые продуктовые фичи (месячная сетка, напоминания, перенос задач).
-- Полная типизация/TypeScript.
+- Полная типизация/TypeScript. Backend-часть закрыта 2026-12-14 — [plan-typescript.md](plan-typescript.md); фронтенд остаётся на JS.
 - Миграции схемы: текущая стратегия — `db:wipe`; отдельный проект при необходимости.
 - Замена Express/Mongo/vanilla JS.
 

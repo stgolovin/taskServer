@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
-import { createApp } from '../../src/app.js';
-import { createLogger } from '../../src/lib/logger.js';
+import { createApp } from '../../src/app.ts';
+import { createLogger } from '../../src/lib/logger.ts';
 
 /**
  * Static/SPA server for Playwright tests.

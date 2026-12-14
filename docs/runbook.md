@@ -12,7 +12,7 @@
 | Секреты | `/home/deploy/taskserver/.env.production` (не в git, права 600) |
 | Домен | `habitude.ru` + `www`, DNS у reg.ru (`ns1/ns2.reg.ru`) |
 | TLS | Caddy, автопродление, состояние в volume `taskserver_caddy-data` |
-| Worker | сервис `worker` в prod-compose: тот же образ, `node scripts/reminders.js`, без портов |
+| Worker | сервис `worker` в prod-compose: тот же образ, `node scripts/reminders.ts`, без портов |
 | VAPID | ключи только в `.env.production`; смена ключей обнуляет все push-подписки |
 
 Состояние: прод обновлён 2026-12-14 (коммит `b01c90a`, совпадает с `main`); `app` и `mongo` — healthy, `caddy` и `worker` — up; PWA/Web Push включены (VAPID-ключи в `.env.production`), первый админ создан. **Регистрация новых пользователей открыта с 2026-12-14** (`REGISTRATION_OPEN=true`) — [plan-release](plan-release.md).
@@ -79,7 +79,7 @@ npx web-push generate-vapid-keys
 dc ps                                           # app, mongo, caddy, worker
 dc logs worker --tail 50                        # "reminder worker started", "reminder pass complete"
 curl -s https://habitude.ru/api/push/config     # {"data":{"enabled":true,"publicKey":"…"}}
-dc run --rm worker node scripts/reminders.js --once   # один проход вручную
+dc run --rm worker node scripts/reminders.ts --once   # один проход вручную
 ```
 
 Ручная проверка на iPhone: открыть `https://habitude.ru` в Safari → «Поделиться» → «На экран „Домой“» → запустить с домашнего экрана → Настройки → Уведомления → «Подключить это устройство», включить сводку и выбрать время. Доставка при закрытом PWA зависит от iOS и не гарантируется, но проверена 2026-12-12 на реальном iPhone: уведомления приходят регулярно, в том числе на Apple Watch.

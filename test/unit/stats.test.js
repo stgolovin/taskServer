@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { averagePerDay, computeOccurrenceStreak, computeStatusStreak, computeWeekStreak } from '../../src/stats.js';
+import { averagePerDay, computeOccurrenceStreak, computeStatusStreak, computeWeekStreak } from '../../src/stats.ts';
 
 describe('statistics', () => {
   const now = new Date('2026-11-22T12:00:00.000Z');

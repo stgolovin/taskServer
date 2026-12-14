@@ -5,10 +5,10 @@ process.env.API_KEY = 'test-api-key';
 process.env.MONGODB_DB = 'wipe_test';
 process.env.LOG_LEVEL = 'error';
 
-const { loadConfig } = await import('../src/config.js');
-const { connectMongo } = await import('../src/db.js');
-const { createLogger } = await import('../src/lib/logger.js');
-const { WIPE_COLLECTIONS, wipeDatabase } = await import('../src/db/wipe.js');
+const { loadConfig } = await import('../src/config.ts');
+const { connectMongo } = await import('../src/db.ts');
+const { createLogger } = await import('../src/lib/logger.ts');
+const { WIPE_COLLECTIONS, wipeDatabase } = await import('../src/db/wipe.ts');
 
 const config = loadConfig();
 const logger = createLogger({ level: 'error', stream: { write() {} } });

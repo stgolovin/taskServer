@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import * as client from '../../public/lib/dates.js';
-import * as server from '../../src/domain/time.js';
+import * as server from '../../src/domain/time.ts';
 
 const instants = [
   new Date('2026-11-22T00:00:00.000Z'),

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { generateToken, hashToken } from '../../src/auth/tokens.js';
+import { generateToken, hashToken } from '../../src/auth/tokens.ts';
 
 describe('tokens', () => {
   it('generates url-safe tokens of the expected length and charset', () => {

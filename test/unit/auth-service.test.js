@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { createAuthService } from '../../src/auth/service.js';
-import { createLoginLimiter } from '../../src/auth/rateLimit.js';
+import { createAuthService } from '../../src/auth/service.ts';
+import { createLoginLimiter } from '../../src/auth/rateLimit.ts';
 
 function serviceWith(users) {
   return createAuthService({

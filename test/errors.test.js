@@ -5,8 +5,8 @@ import request from 'supertest';
 process.env.API_KEY = 'test-api-key';
 process.env.LOG_LEVEL = 'error';
 
-const { createApp } = await import('../src/app.js');
-const { createLogger } = await import('../src/lib/logger.js');
+const { createApp } = await import('../src/app.ts');
+const { createLogger } = await import('../src/lib/logger.ts');
 
 const logger = createLogger({ level: 'error', stream: { write() {} } });
 

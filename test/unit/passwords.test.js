@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { DEFAULT_SCRYPT_PARAMS, hashPassword, verifyPassword } from '../../src/auth/passwords.js';
+import { DEFAULT_SCRYPT_PARAMS, hashPassword, verifyPassword } from '../../src/auth/passwords.ts';
 
 // Cheap parameters keep the suite fast; production uses DEFAULT_SCRYPT_PARAMS.
 const FAST = { N: 1024, r: 8, p: 1 };

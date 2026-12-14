@@ -2,11 +2,11 @@
 
 Краткий обзор и быстрый старт — в [README.md](../README.md). Ниже — продукт, API, конфигурация, схема данных, тесты и релиз.
 
-A calendar-based task manager with accounts: **Node.js 22+**, **Express 5**, **MongoDB**, cookie sessions, recurring tasks, per-day counters, per-user time zones, an admin panel with day and weekly statistics, a calm zen UI, and an installable PWA with daily Web Push reminders on iOS. No build step — the frontend is vanilla ES modules served by the same server.
+A calendar-based task manager with accounts: **Node.js 22.18+**, **Express 5**, **MongoDB**, cookie sessions, recurring tasks, per-day counters, per-user time zones, an admin panel with day and weekly statistics, a calm zen UI, and an installable PWA with daily Web Push reminders on iOS. No build step — the backend is TypeScript that Node runs directly, and the frontend is vanilla ES modules served by the same server.
 
 ## Requirements
 
-- Node.js >= 22 (developed on 25)
+- Node.js >= 22.18 (type stripping is on by default; Docker uses 24)
 - MongoDB 7 — either the Compose container below or your own instance
 
 ## Quick start (local dev)
@@ -265,7 +265,7 @@ Instances are created lazily when a day, week or range is requested (`$setOnInse
 - **CSRF** — `SameSite=Lax` plus `Origin`/`Host` checks on unsafe cookie-authenticated requests.
 - **No enumeration** — unknown users look like wrong passwords; foreign day/task ids return 404.
 - **Rate limiting** — 10 failed logins per 15 minutes per IP+username and 10 wrong current passwords per user (in-memory).
-- **Authorization** — `src/policy.js` covers the admin surface; day/series ownership is enforced in services. The service key is a trusted credential documented as such.
+- **Authorization** — `src/policy.ts` covers the admin surface; day/series ownership is enforced in services. The service key is a trusted credential documented as such.
 
 **Known limitations:** no password reset; exactly one admin; the personal profile has no calendar (statistics, heatmap and trend chart only); iOS delivery is best-effort (OS-dependent) but verified on a real iPhone and Apple Watch; the service worker deliberately does not cache the shell for offline use.
 
@@ -276,13 +276,14 @@ npm run mongo:up        # API tests need MongoDB
 npm test                # fast suite
 npm run test:coverage   # same suite + thresholds: 95% lines / 85% branches / 90% functions
 npm run test:mobile     # Playwright: 320/390/1280, API stubbed, no Mongo
-npm run lint            # ESLint (flat config)
+npm run lint            # ESLint (flat config + typescript-eslint)
 npm run format:check    # Prettier
+npm run typecheck       # tsc --noEmit: backend types
 ```
 
 First mobile run: `npx playwright install --with-deps chromium webkit`. Manual visual review: `VISUAL=1 npx playwright test test/e2e/visual.spec.js`.
 
-**487 node-тестов** и отдельная мобильная e2e-матрица:
+**487 node-тестов** и отдельная мобильная e2e-матрица. Тесты остаются `.js` и импортируют backend-модули как `.ts` напрямую; типы в тестах не проверяются (`tsc` смотрит только `src/` и `scripts/`):
 
 - `test/auth.test.js` — registration, login, rate limit (login and password change), sessions, passwords, time zone, notification settings (32).
 - `test/me.test.js` — self profile and statistics, session-only access, no foreign data.
@@ -308,22 +309,24 @@ First mobile run: `npx playwright install --with-deps chromium webkit`. Manual v
 
 ```
 src/
-  server.js              entry: config, Mongo, indexes, HTTP, signals
-  app.js                 Express app: static UI + routers
-  config.js              env parsing (API key, VAPID, flags)
-  db.js                  Mongo connection
-  db/wipe.js             dry-run/apply wipe of all user data
+  server.ts              entry: config, Mongo, indexes, HTTP, signals
+  app.ts                 Express app: static UI + routers
+  types.ts               Mongo documents, API views, status unions
+  express.d.ts           Request augmentation (id, log, user, principal)
+  config.ts              env parsing (API key, VAPID, flags)
+  db.ts                  Mongo connection
+  db/wipe.ts             dry-run/apply wipe of all user data
   domain/
-    time.js              dates, ISO weeks, time zones, local clock
-    recurrence.js        rules, occurrences, validation
-    notifications.js     reminder settings defaults and validation helpers
-  stats.js               day and weekly statistics
+    time.ts              dates, ISO weeks, time zones, local clock
+    recurrence.ts        rules, occurrences, validation
+    notifications.ts     reminder settings defaults and validation helpers
+  stats.ts               day and weekly statistics
   services/
-    days.js              materialisation, day/range/week reads, progress, deletion
-    series.js            series create/update/stop
-    push.js              subscription validation, ownership, device cap
-    pushSender.js        web-push wrapper (VAPID, failure classification)
-    reminders.js         daily summary selection, de-duplication, retries
+    days.ts              materialisation, day/range/week reads, progress, deletion
+    series.ts            series create/update/stop
+    push.ts              subscription validation, ownership, device cap
+    pushSender.ts        web-push wrapper (VAPID, failure classification)
+    reminders.ts         daily summary selection, de-duplication, retries
   repos/                 users, sessions, series, day/week instances, push, events
   routes/                auth, me, days/series, push, admin
   middleware/            principal, sessions, errors, logs
@@ -337,8 +340,8 @@ public/
   app.js                 mountApp: composition root, router, guards, SW registration
   screens/{auth,day,profile,self,admin}.js
   lib/{api,router,state,nav,day-view,day-render,profile-view,stats-view,auth-view,admin-view,dates,dom,push,pull-to-refresh,ui-error}.js
-scripts/db-wipe.js       CLI wrapper
-scripts/reminders.js     reminder worker (--once for a single pass)
+scripts/db-wipe.ts       CLI wrapper
+scripts/reminders.ts     reminder worker (--once for a single pass)
 docs/                    plans and decision logs
 test/                    suites, helpers/server.js, helpers/fake-api.js
   e2e/                   Playwright layout + PWA tests, API stubs, static server
@@ -376,7 +379,7 @@ Back up first if the data matters: `docker compose exec mongo mongodump --db tas
 
 ## Планы для улучшения
 
-**Выполнено:** [plan-calendar](plan-calendar.md) — дни/recurrence/TZ; [plan-users](plan-users.md) — аккаунты и изоляция; [plan-edits](plan-edits.md) — вчерашний день, недельная статистика, формы; [plan-next](plan-next.md) — админ-календарь, тесты, покрытие, билдеры; [plan-self-profile](plan-self-profile.md) — личный профиль `/users/:id`; [plan-code-health](plan-code-health.md) — этапы 0–6; [plan-mobile](plan-mobile.md) — мобильная адаптация и Playwright-геометрия; [plan-dashboard](plan-dashboard.md) — месячная сетка и дашборд статистики; [plan-move-task](plan-move-task.md) — перенос задания на другой день; [plan-pwa-push](plan-pwa-push.md) — PWA и Web Push для iOS (2026-12-03; проверено на iPhone и Apple Watch 2026-12-12); [plan-perf](plan-perf.md) — воспринимаемая скорость: modulepreload, параллельный день, мутации без reload, кэш пользователя и скелетон (2026-12-13).
+**Выполнено:** [plan-calendar](plan-calendar.md) — дни/recurrence/TZ; [plan-users](plan-users.md) — аккаунты и изоляция; [plan-edits](plan-edits.md) — вчерашний день, недельная статистика, формы; [plan-next](plan-next.md) — админ-календарь, тесты, покрытие, билдеры; [plan-self-profile](plan-self-profile.md) — личный профиль `/users/:id`; [plan-code-health](plan-code-health.md) — этапы 0–6; [plan-mobile](plan-mobile.md) — мобильная адаптация и Playwright-геометрия; [plan-dashboard](plan-dashboard.md) — месячная сетка и дашборд статистики; [plan-move-task](plan-move-task.md) — перенос задания на другой день; [plan-pwa-push](plan-pwa-push.md) — PWA и Web Push для iOS (2026-12-03; проверено на iPhone и Apple Watch 2026-12-12); [plan-perf](plan-perf.md) — воспринимаемая скорость: modulepreload, параллельный день, мутации без reload, кэш пользователя и скелетон (2026-12-13); [plan-typescript](plan-typescript.md) — TypeScript на бэкенде без сборки (2026-12-14).
 
 **Открыто:** [plan-release](plan-release.md) — эксплуатация (бэкап, мониторинг, firewall); ручной прогон на реальном Android.
 

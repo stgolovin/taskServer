@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { createStatsService } from '../../src/stats.js';
+import { createStatsService } from '../../src/stats.ts';
 
 const user = { _id: 'u1', timezone: 'UTC' };
 const now = new Date('2026-11-22T12:00:00.000Z');

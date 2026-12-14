@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { createPushSender } from '../../src/services/pushSender.js';
+import { createPushSender } from '../../src/services/pushSender.ts';
 
 const VAPID = { publicKey: 'pub', privateKey: 'priv', subject: 'mailto:ops@example.com' };
 const SUBSCRIPTION = {

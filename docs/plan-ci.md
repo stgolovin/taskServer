@@ -215,3 +215,4 @@ steps:
 - Локально: 334 node-тестов; mobile — 94 passed / 41 skipped.
 - Мобильные браузеры в CI: Chromium + WebKit; артефакты `test-results` при падении, coverage — artifact.
 - **Не сделано:** branch protection с обязательными checks — ручной шаг в настройках GitHub.
+- **2026-12-14:** в job `quality` добавлен шаг `npm run typecheck` (`tsc --noEmit`) после перехода бэкенда на TypeScript — [plan-typescript.md](plan-typescript.md).

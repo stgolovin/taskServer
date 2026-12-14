@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import * as client from '../../public/lib/dates.js';
-import * as server from '../../src/domain/time.js';
+import * as server from '../../src/domain/time.ts';
 
 const cases = [
   // US spring forward: 2026-03-08, 02:00 EST -> 03:00 EDT (07:00Z).

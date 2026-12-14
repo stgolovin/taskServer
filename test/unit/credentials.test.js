@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { HttpError } from '../../src/lib/errors.js';
+import { HttpError } from '../../src/lib/errors.ts';
 import {
   PASSWORD_MAX,
   PASSWORD_MIN,
@@ -8,7 +8,7 @@ import {
   validateCredentials,
   validatePassword,
   validateUsername,
-} from '../../src/auth/validation.js';
+} from '../../src/auth/validation.ts';
 
 describe('credentials validation', () => {
   it('normalizes usernames by trimming and lowercasing', () => {

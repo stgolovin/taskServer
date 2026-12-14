@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { EMPTY_STATS, toProfileView, toSelfProfileView } from '../../src/lib/profile.js';
+import { EMPTY_STATS, toProfileView, toSelfProfileView } from '../../src/lib/profile.ts';
 
 const user = {
   _id: '6b0291ee73b4f129b018ab15',

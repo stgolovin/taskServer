@@ -4,6 +4,8 @@
 Источник: сравнение с приложением [Grit: Habits, Routines, Goals](https://apps.apple.com/app/id6446997766) — берём идеи, а не копируем продукт.
 Связанные документы: [README.md](../README.md), [plan-pwa-push.md](plan-pwa-push.md), [plan-mobile.md](plan-mobile.md), [AGENTS.md](../AGENTS.md).
 
+> 2026-12-14: бэкенд переведён на TypeScript — пути `src/**/*.js` в разделах ниже читать с расширением `.ts` ([plan-typescript.md](plan-typescript.md)).
+
 Порядок этапов: **S1 → S2 → S3 → S4 → S5**. Каждый этап самостоятелен: после него приложение остаётся целым, тесты и покрытие зелёные. Этапы S2b, S4b и часть S5 — опциональны и решаются отдельно.
 
 ---

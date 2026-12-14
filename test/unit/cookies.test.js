@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { clearCookie, parseCookies, serializeCookie } from '../../src/lib/cookies.js';
+import { clearCookie, parseCookies, serializeCookie } from '../../src/lib/cookies.ts';
 
 describe('cookies', () => {
   it('parses a cookie header into an object', () => {

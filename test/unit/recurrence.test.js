@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { HttpError } from '../../src/lib/errors.js';
+import { HttpError } from '../../src/lib/errors.ts';
 import {
   datesBetween,
   occurrenceIndex,
@@ -8,7 +8,7 @@ import {
   occursOn,
   validateSeries,
   weeksBetween,
-} from '../../src/domain/recurrence.js';
+} from '../../src/domain/recurrence.ts';
 
 const series = (recurrence, overrides = {}) => ({
   title: 'зарядка',

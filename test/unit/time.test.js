@@ -15,7 +15,7 @@ import {
   weekKey,
   weekStart,
   weekdayOf,
-} from '../../src/domain/time.js';
+} from '../../src/domain/time.ts';
 
 describe('dates', () => {
   it('validates calendar dates strictly', () => {

@@ -6,7 +6,7 @@ process.env.MONGODB_DB = 'reminders_test';
 process.env.LOG_LEVEL = 'error';
 
 const { createTestServer } = await import('./helpers/server.js');
-const { createReminderService } = await import('../src/services/reminders.js');
+const { createReminderService } = await import('../src/services/reminders.ts');
 
 const server = await createTestServer({ dbName: 'reminders_test', start: '2026-12-03T12:00:00.000Z' });
 const skipReason = server.skipReason;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { createDayInstancesRepo } from '../../src/repos/dayInstances.js';
-import { createWeekInstancesRepo } from '../../src/repos/weekInstances.js';
+import { createDayInstancesRepo } from '../../src/repos/dayInstances.ts';
+import { createWeekInstancesRepo } from '../../src/repos/weekInstances.ts';
 
 function collectionWithBulkWrite(error) {
   return {
