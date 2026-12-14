@@ -171,7 +171,7 @@ public/
 - Репозиторий живёт на GitHub (`main`). Не делай `git init`, commit, push, создание репозитория или деплой без явного указания пользователя.
 - CI реализован и зелёный (2026-11-26, [docs/plan-ci.md](docs/plan-ci.md)). Production развёрнут на https://habitude.ru (2026-12-03, [docs/runbook.md](docs/runbook.md)), деплой ручной по SSH; branch protection не включён. Статус и остаток — [docs/plan-release.md](docs/plan-release.md).
 - Секреты — только через env/секреты CI; `.env` в git не попадает.
-- Production: HTTPS, `COOKIE_SECURE=true`, сильный `API_KEY`, закрытый Mongo-порт, `REGISTRATION_OPEN=false` после создания админа.
+- Production: HTTPS, `COOKIE_SECURE=true`, сильный `API_KEY`, закрытый Mongo-порт. `REGISTRATION_OPEN` задаётся по решению пользователя; с 2026-12-14 регистрация открыта для набора новых аккаунтов.
 
 ## 12. Definition of Done
 

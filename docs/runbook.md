@@ -15,7 +15,7 @@
 | Worker | сервис `worker` в prod-compose: тот же образ, `node scripts/reminders.js`, без портов |
 | VAPID | ключи только в `.env.production`; смена ключей обнуляет все push-подписки |
 
-Состояние: прод развёрнут 2026-12-03 на коммите `51333cb` (совпадает с `main`); `app` и `mongo` — healthy, `caddy` и `worker` — up; PWA/Web Push включены (VAPID-ключи в `.env.production`), первый админ создан, регистрация закрыта.
+Состояние: прод обновлён 2026-12-14 (коммит `b01c90a`, совпадает с `main`); `app` и `mongo` — healthy, `caddy` и `worker` — up; PWA/Web Push включены (VAPID-ключи в `.env.production`), первый админ создан. **Регистрация новых пользователей открыта с 2026-12-14** (`REGISTRATION_OPEN=true`) — [plan-release](plan-release.md).
 
 ## Базовые команды
 
@@ -136,7 +136,7 @@ dc logs mongo --tail 50
 
 - Вход по SSH только по ключу (`PasswordAuthentication no`, для root — `prohibit-password`).
 - Наружу слушаются только 22, 80 и 443; Mongo и app не опубликованы (только Docker-сеть). `ufw` при этом выключен — ограничение держится на публикациях портов в Compose, включить firewall по [plan-release.md](plan-release.md).
-- Регистрация новых пользователей закрыта (`REGISTRATION_OPEN=false`).
+- Регистрация новых пользователей открыта с 2026-12-14 (`REGISTRATION_OPEN=true`); закрывается обратной правкой флага и recreate `app`. После набора аккаунтов флаг стоит вернуть в `false`.
 - Секреты лежат только в `.env.production` на сервере и в переменных CI. VAPID private key не логируется и не отдаётся клиенту.
 
 ## Чего пока нет
