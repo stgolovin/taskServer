@@ -58,7 +58,7 @@ Only Caddy publishes ports (80/443); the app and Mongo stay on the internal Dock
 | Path | Screen |
 | --- | --- |
 | `/login` | вход |
-| `/register` | регистрация + выбор часового пояса |
+| `/register` | регистрация (пароль дважды) + выбор часового пояса |
 | `/` | сегодняшний день |
 | `/day/:date` | конкретный день (`YYYY-MM-DD`) |
 | `/users/:id` | личный профиль и статистика (только свой id) |
@@ -91,7 +91,7 @@ Behaviour:
 - **Mobile** — 320–430 px: 44 px tap targets, 16 px form fields, two-row week strip, admin cards instead of the table, safe-area insets via `viewport-fit=cover`; counter tasks give the title a full row and move `−/+` under it. Layout checks live in `test/e2e`.
 - **PWA / push** — the app is installable on iOS 16.4+ (`manifest`, icons, service worker). In `/profile` the user can subscribe this device and pick a daily summary time; the worker sends one neutral reminder per local day. Delivery is verified on a real iPhone and Apple Watch (2026-12-12), while still best-effort and OS-dependent.
 
-Every user has a personal dashboard at `/users/:id` (own id only); admin pages remain the read-only calendar view.
+Registration asks for the password twice; a mismatch is caught in the UI before the request is sent. Every user has a personal dashboard at `/users/:id` (own id only); admin pages remain the read-only calendar view.
 
 ## Configuration
 
@@ -280,7 +280,7 @@ npm run format:check    # Prettier
 
 First mobile run: `npx playwright install --with-deps chromium webkit`. Manual visual review: `VISUAL=1 npx playwright test test/e2e/visual.spec.js`.
 
-**479 node-тестов** и отдельная мобильная e2e-матрица:
+**480 node-тестов** и отдельная мобильная e2e-матрица:
 
 - `test/auth.test.js` — registration, login, rate limit (login and password change), sessions, passwords, time zone, notification settings (32).
 - `test/me.test.js` — self profile and statistics, session-only access, no foreign data.
@@ -298,7 +298,7 @@ First mobile run: `npx playwright install --with-deps chromium webkit`. Manual v
 - `test/unit/milestones.test.js` — read-only milestone thresholds derived from statistics and activity.
 - `test/unit/pull-to-refresh.test.js` — touch gesture thresholds, scrolled/interactive guards, cleanup.
 - `test/unit/{passwords,tokens,credentials,sessions,policy,stats,cookies,rateLimit,api,state,router}.test.js` — pure logic, reducers, client, router.
-- `test/integration/ui.test.js` — real `index.html` in jsdom: login/registration with TZ, week strip, counters, collapsible create form with reminder time, weekday chips, time of day, templates and note, day grouping, inline series editor and reminder badge, yesterday editing, read-only days, weekly goals, profile/password (including password visibility toggles), notifications UI, admin calendar, weekly metrics, per-task statistics, deletion scope, self profile and settings (108).
+- `test/integration/ui.test.js` — real `index.html` in jsdom: login/registration with TZ, week strip, counters, collapsible create form with reminder time, weekday chips, time of day, templates and note, day grouping, inline series editor and reminder badge, yesterday editing, read-only days, weekly goals, profile/password (including password visibility toggles), notifications UI, admin calendar, weekly metrics, per-task statistics, deletion scope, self profile and settings (109).
 - `test/static.test.js`, `test/db-wipe.test.js`, `test/errors.test.js`, `test/db-availability.test.js` — hosting, PWA assets, SPA fallbacks, wipe, 500/413 envelopes, Mongo preflight.
 - `test/e2e/*.spec.js` — Playwright: no horizontal scroll at 320/390/430, form fields 16 px, tap targets 44 px, weekday chips, time-of-day groups, template chips and milestones, pull-to-refresh, password visibility toggle, two-row week strip, admin cards/table breakpoint, M7, desktop hover, PWA manifest/service-worker registration; API is stubbed with `page.route`, Mongo not needed (107 passed / 46 skipped by project matrix).
 

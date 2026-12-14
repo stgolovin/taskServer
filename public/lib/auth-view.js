@@ -34,6 +34,19 @@ export function renderAuth(doc, mode) {
         minlength: isRegister ? '10' : null,
         required: true,
       }),
+      isRegister
+        ? [
+            el(doc, 'label', { for: 'auth-password-confirm', class: 'field-label', text: 'Повторите пароль' }),
+            el(doc, 'input', {
+              id: 'auth-password-confirm',
+              name: 'passwordConfirm',
+              type: 'password',
+              autocomplete: 'new-password',
+              minlength: '10',
+              required: true,
+            }),
+          ]
+        : null,
       isRegister ? timezoneField(doc) : null,
       el(doc, 'button', {
         type: 'submit',

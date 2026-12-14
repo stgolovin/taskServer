@@ -20,6 +20,15 @@ export function createAuthScreen({ doc, client, dispatch, router, section }) {
     const password = doc.getElementById('auth-password').value;
     const timezone = doc.getElementById('auth-timezone')?.value;
 
+    if (mode === 'register') {
+      const confirmation = doc.getElementById('auth-password-confirm')?.value ?? '';
+      if (password !== confirmation) {
+        dispatch({ type: 'auth/setError', error: { message: 'Пароли не совпадают' } });
+        doc.getElementById('auth-password-confirm')?.focus();
+        return;
+      }
+    }
+
     dispatch({ type: 'auth/clearError' });
     dispatch({ type: 'auth/pending' });
 

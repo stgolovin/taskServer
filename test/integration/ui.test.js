@@ -131,12 +131,28 @@ describe('auth screens', () => {
 
     doc.getElementById('auth-username').value = 'newbie';
     doc.getElementById('auth-password').value = 'correct horse';
+    doc.getElementById('auth-password-confirm').value = 'correct horse';
     doc.getElementById('auth-timezone').value = 'Asia/Saigon';
     submit(doc, '#auth-form');
     await settle();
 
     assert.deepEqual(api.calls.register, [['newbie', 'correct horse', 'Asia/Saigon']]);
     assert.equal(window.location.pathname, '/');
+  });
+
+  it('rejects registration when the passwords do not match', async () => {
+    const api = createFakeApi({ user: null });
+    const { doc, window } = await mount({ api, url: 'http://localhost/register' });
+
+    doc.getElementById('auth-username').value = 'newbie';
+    doc.getElementById('auth-password').value = 'correct horse';
+    doc.getElementById('auth-password-confirm').value = 'correct horse!';
+    submit(doc, '#auth-form');
+    await settle();
+
+    assert.equal(api.calls.register.length, 0);
+    assert.equal(window.location.pathname, '/register');
+    assert.match(doc.getElementById('auth-error').textContent, /не совпадают/);
   });
 
   it('keeps the login hint but drops the registration admin hint', async () => {

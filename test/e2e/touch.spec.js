@@ -6,6 +6,7 @@ import {
   openDay,
   openLogin,
   openProfile,
+  openRegister,
 } from './support.js';
 
 const DESKTOP = 'desktop-1280';
@@ -77,6 +78,11 @@ test('auth and profile buttons are 44px on mobile', async ({ page }) => {
   await expectTapTarget(page.locator('#auth-username'));
   await expectTapTarget(page.locator('#auth-password'));
   await expectTapTarget(page.locator('#auth-form .password-toggle'));
+
+  await openRegister(page);
+  await expectTapTarget(page.locator('#auth-password'));
+  await expectTapTarget(page.locator('#auth-password-confirm'));
+  await expect(page.locator('#auth-form .password-toggle')).toHaveCount(2);
 
   await openProfile(page);
   await expectTapTarget(page.locator('#password-form .btn'));
