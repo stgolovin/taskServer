@@ -318,7 +318,14 @@ describe('user time zone', { skip: skipReason }, () => {
     const me = await agent.get('/api/auth/me').expect(200);
     assert.equal(me.body.data.user.timezone, 'Europe/Berlin');
 
+    // Browsers may list a modern IANA alias that Node's ICU resolves differently.
+    const alias = await agent.patch('/api/auth/me').send({ timezone: 'Asia/Ho_Chi_Minh' }).expect(200);
+    assert.equal(alias.body.data.user.timezone, 'Asia/Ho_Chi_Minh');
+    const afterAlias = await agent.get('/api/auth/me').expect(200);
+    assert.equal(afterAlias.body.data.user.timezone, 'Asia/Ho_Chi_Minh');
+
     await agent.patch('/api/auth/me').send({ timezone: 'Not/AZone' }).expect(400);
+    await agent.patch('/api/auth/me').send({ timezone: 'asia/saigon' }).expect(400);
   });
 
   it('requires a session to change the zone', async () => {

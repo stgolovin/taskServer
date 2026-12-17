@@ -47,20 +47,34 @@ export function isValidDate(value: unknown): value is string {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
-export function canonicalTimeZone(value: unknown): string | null {
-  if (typeof value !== 'string' || value.length === 0) return null;
+// UTC or a region/city IANA identifier (aliases allowed); raw offsets like +07:00 are not zones.
+const TIME_ZONE_RE = /^(?:UTC|[A-Za-z][A-Za-z0-9_+-]*(?:\/[A-Za-z0-9_+-]+)+)$/;
+
+/**
+ * Validates a time zone and keeps the caller's spelling. Browsers and Node ship
+ * different ICU/CLDR versions: Safari lists `Asia/Ho_Chi_Minh` while Node
+ * resolves it to `Asia/Saigon`, and both are valid IANA zones. Keeping the
+ * client value lets the profile select show exactly what the user chose; Intl
+ * accepts both forms for every calendar and reminder computation.
+ */
+export function normalizeTimeZone(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 64 || !TIME_ZONE_RE.test(trimmed)) return null;
+
   try {
-    const resolved = new Intl.DateTimeFormat('en-US', { timeZone: value }).resolvedOptions().timeZone;
-    return resolved === value ? resolved : null;
+    const resolved = new Intl.DateTimeFormat('en-US', { timeZone: trimmed }).resolvedOptions().timeZone;
+    // Reject accidental case-only variants such as "asia/saigon" or "utc".
+    if (resolved !== trimmed && resolved.toLowerCase() === trimmed.toLowerCase()) return null;
+    return trimmed;
   } catch {
     return null;
   }
 }
 
 export function isValidTimeZone(value: unknown): boolean {
-  return canonicalTimeZone(value) !== null;
+  return normalizeTimeZone(value) !== null;
 }
-
 /** Calendar day of an instant in the given zone. */
 export function dayKey(date: Date, timeZone = 'UTC'): string {
   const parts = formatter(timeZone).formatToParts(date);

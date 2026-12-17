@@ -9,6 +9,7 @@ import {
   isValidDate,
   isValidTimeZone,
   minutesInDay,
+  normalizeTimeZone,
   previousWeekKey,
   startOfWeek,
   todayIn,
@@ -104,14 +105,23 @@ describe('time zones', () => {
     assert.equal(previousWeekKey('2026-W01'), '2025-W52');
   });
 
-  it('validates IANA time zones', () => {
+  it('validates IANA time zones and accepts browser aliases', () => {
     assert.equal(isValidTimeZone('Asia/Saigon'), true);
+    assert.equal(isValidTimeZone('Asia/Ho_Chi_Minh'), true);
+    assert.equal(isValidTimeZone('Asia/Kolkata'), true);
     assert.equal(isValidTimeZone('UTC'), true);
     assert.equal(isValidTimeZone('Europe/Berlin'), true);
 
-    for (const value of ['Mars/Olympus', 'UTC+7', '', null, 'asia/saigon']) {
+    for (const value of ['Mars/Olympus', 'UTC+7', '+07:00', '', null, 'asia/saigon', 'utc']) {
       assert.equal(isValidTimeZone(value), false, String(value));
     }
+  });
+
+  it('keeps the caller spelling for an alias', () => {
+    assert.equal(normalizeTimeZone('Asia/Ho_Chi_Minh'), 'Asia/Ho_Chi_Minh');
+    assert.equal(normalizeTimeZone('Asia/Kolkata'), 'Asia/Kolkata');
+    assert.equal(normalizeTimeZone(' Asia/Saigon '), 'Asia/Saigon');
+    assert.equal(normalizeTimeZone('Europe/Berlin'), 'Europe/Berlin');
   });
 
   it('returns minutes since local midnight including DST', () => {

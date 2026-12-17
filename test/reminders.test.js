@@ -341,5 +341,23 @@ describe('daily reminders', { skip: skipReason }, () => {
         'no_subscriptions',
       );
     });
+
+    it('fires at the user local time with a browser time zone alias', async () => {
+      // 2026-12-03T14:15Z is 21:15 in Asia/Ho_Chi_Minh — Node resolves that alias
+      // to Asia/Saigon, while Safari stores the spelling as-is.
+      server.clock.set('2026-12-03T14:15:00.000Z');
+      const user = await seedUser('alice', { enabled: false, summaryTime: '09:00' }, { timezone: 'Asia/Ho_Chi_Minh' });
+      const series = await seedSeries(user, { reminderTime: '21:15' });
+      await seedDevice(user);
+
+      const sender = createSender();
+      const summary = await buildTaskReminders({ sender }).runOnce();
+
+      assert.equal(summary.sent, 1);
+      assert.equal(sender.calls.length, 1);
+      assert.equal(sender.calls[0].payload.url, `/day/${DATE}`);
+      const log = await server.pushReminders.find(user._id, DATE, `task:${String(series._id)}`);
+      assert.equal(log.status, 'sent');
+    });
   });
 });

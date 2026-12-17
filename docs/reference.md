@@ -249,7 +249,7 @@ curl -s -H "x-api-key: $API_KEY" "$BASE/api/admin/users"
 ## Time zones and days
 
 - Dates are stored as `YYYY-MM-DD` calendar strings; arithmetic uses UTC so DST never shifts a day.
-- `users.timezone` (IANA) decides what "today" means and which day a mutation belongs to.
+- `users.timezone` (IANA) decides what "today" means and which day a mutation belongs to. Browser aliases such as `Asia/Ho_Chi_Minh` are accepted and stored as chosen (Node resolves them to `Asia/Saigon` internally; Intl supports both). The settings select always includes the stored zone and `UTC`.
 - Changing the time zone does not rewrite history: instances and events already carry their calendar date.
 - Weeks start on Monday; the week key is ISO (`2026-W47`).
 - Deleted occurrences are soft-deleted, so later materialisation does not bring them back. Tombstones are purged when their series is stopped.
@@ -283,16 +283,17 @@ npm run typecheck       # tsc --noEmit: backend types
 
 First mobile run: `npx playwright install --with-deps chromium webkit`. Manual visual review: `VISUAL=1 npx playwright test test/e2e/visual.spec.js`.
 
-**487 node-тестов** и отдельная мобильная e2e-матрица. Тесты остаются `.js` и импортируют backend-модули как `.ts` напрямую; типы в тестах не проверяются (`tsc` смотрит только `src/` и `scripts/`):
+**494 node-теста** и отдельная мобильная e2e-матрица. Тесты остаются `.js` и импортируют backend-модули как `.ts` напрямую; типы в тестах не проверяются (`tsc` смотрит только `src/` и `scripts/`):
 
 - `test/auth.test.js` — registration, login, rate limit (login and password change), sessions, passwords, time zone, notification settings (32).
 - `test/me.test.js` — self profile and statistics, session-only access, no foreign data.
 - `test/admin.test.js` — access matrix, batched day/weekly statistics, read-only days/weeks, admin invariants, user management (15).
 - `test/days.test.js` — materialisation, recurrence dates (including multi-weekday), counters (including parallel +1), yesterday editing, skip/unskip, series edits/stops, reminder time, time of day, notes, weekly goals, CSRF, service-key mutations, isolation, time zone, DST and `:30/:45` boundaries (46).
 - `test/push.test.js` — push subscriptions API: VAPID config, ownership, validation, device cap, idempotent re-subscribe, cleanup.
-- `test/reminders.test.js` — reminder selection: daily summary and per-task reminders, local time zone, summary/task time, materialisation, de-duplication, empty/closed tasks, expired devices, retry cap.
-- `test/unit/{time,recurrence}.test.js` — calendar math, ISO weeks, time zones, all recurrence rules (single and multi-weekday), reminder-time and time-of-day validation (42).
+- `test/reminders.test.js` — reminder selection: daily summary and per-task reminders, local time zone (including browser aliases), summary/task time, materialisation, de-duplication, empty/closed tasks, expired devices, retry cap.
+- `test/unit/{time,recurrence}.test.js` — calendar math, ISO weeks, time zones (including browser aliases), all recurrence rules (single and multi-weekday), reminder-time and time-of-day validation (43).
 - `test/unit/{notifications,push-sender,push-client,password-field,reminder-time}.test.js` — notification settings, web-push failure classification, browser push helpers, password visibility toggle, reminder-time parsing/normalisation.
+- `test/unit/timezones.test.js` — time-zone select options: UTC is always offered and a stored alias missing from the current browser list stays selected.
 - `test/unit/dst.test.js` — DST transitions and half/quarter-hour zones.
 - `test/unit/config.test.js` — env validation and defaults (including VAPID combinations).
 - `test/unit/repo-bulk.test.js` — duplicate-key and non-duplicate bulk upsert paths.
@@ -301,7 +302,7 @@ First mobile run: `npx playwright install --with-deps chromium webkit`. Manual v
 - `test/unit/milestones.test.js` — read-only milestone thresholds derived from statistics and activity.
 - `test/unit/pull-to-refresh.test.js` — touch gesture thresholds, scrolled/interactive guards, cleanup.
 - `test/unit/{passwords,tokens,credentials,sessions,policy,stats,cookies,rateLimit,api,state,router}.test.js` — pure logic, reducers, client, router.
-- `test/integration/ui.test.js` — real `index.html` in jsdom: login/registration with TZ, week strip, counters, collapsible create form with reminder time, weekday chips, time of day, templates and note, day grouping, inline series editor and reminder badge, yesterday editing, read-only days, weekly goals, profile/password (including password visibility toggles), notifications UI, admin calendar, weekly metrics, per-task statistics, deletion scope, self profile and settings (116).
+- `test/integration/ui.test.js` — real `index.html` in jsdom: login/registration with TZ, week strip, counters, collapsible create form with reminder time, weekday chips, time of day, templates and note, day grouping, inline series editor and reminder badge, yesterday editing, read-only days, weekly goals, profile/password (including password visibility toggles, stored time-zone alias and UTC option), notifications UI, admin calendar, weekly metrics, per-task statistics, deletion scope, self profile and settings (118).
 - `test/static.test.js`, `test/db-wipe.test.js`, `test/errors.test.js`, `test/db-availability.test.js` — hosting, PWA assets, SPA fallbacks, wipe, 500/413 envelopes, Mongo preflight.
 - `test/e2e/*.spec.js` — Playwright: no horizontal scroll at 320/390/430, form fields 16 px, tap targets 44 px, weekday chips, time-of-day groups, template chips and milestones, pull-to-refresh, password visibility toggle, two-row week strip, admin cards/table breakpoint, M7, desktop hover, PWA manifest/service-worker registration; API is stubbed with `page.route`, Mongo not needed (107 passed / 46 skipped by project matrix).
 
@@ -339,7 +340,7 @@ public/
   styles.css             zen theme, week strip, counters, forms
   app.js                 mountApp: composition root, router, guards, SW registration
   screens/{auth,day,profile,self,admin}.js
-  lib/{api,router,state,nav,day-view,day-render,profile-view,stats-view,auth-view,admin-view,dates,dom,push,pull-to-refresh,ui-error}.js
+  lib/{api,router,state,nav,session-cache,day-view,day-render,month-view,profile-view,dashboard-view,stats-view,auth-view,admin-view,dates,dom,push,pull-to-refresh,password-field,reminder-time,timezones,ui-error}.js
 scripts/db-wipe.ts       CLI wrapper
 scripts/reminders.ts     reminder worker (--once for a single pass)
 docs/                    plans and decision logs

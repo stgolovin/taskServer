@@ -1,5 +1,5 @@
 import type { ErrorDetail, NotificationSettings } from '../types.ts';
-import { canonicalTimeZone } from '../domain/time.ts';
+import { normalizeTimeZone } from '../domain/time.ts';
 import { DEFAULT_SUMMARY_TIME, isValidSummaryTime } from '../domain/notifications.ts';
 import { HttpError } from '../lib/errors.ts';
 
@@ -55,9 +55,9 @@ export function validateTimeZone(raw: unknown, { required = false }: { required?
     return DEFAULT_TIMEZONE;
   }
 
-  const canonical = canonicalTimeZone(raw);
-  if (!canonical) throw invalid([{ field: 'timezone', message: 'Неизвестный часовой пояс (IANA)' }]);
-  return canonical;
+  const zone = normalizeTimeZone(raw);
+  if (!zone) throw invalid([{ field: 'timezone', message: 'Неизвестный часовой пояс (IANA)' }]);
+  return zone;
 }
 
 /** Partial update: a missing summaryTime keeps the current one. */

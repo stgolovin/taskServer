@@ -56,7 +56,7 @@ npm run test:mobile   # Playwright: 320 / 390 / 1280
 npm run typecheck     # tsc --noEmit: backend types
 ```
 
-487 tests, ESLint, Prettier and type-checking in CI; coverage and mobile layout are verified on every push.
+494 tests, ESLint, Prettier and type-checking in CI; coverage and mobile layout are verified on every push.
 
 ## Documentation
 

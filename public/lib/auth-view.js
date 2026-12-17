@@ -1,4 +1,5 @@
 import { el } from './dom.js';
+import { timezoneChoices } from './timezones.js';
 
 /** Login / registration form. Static markup only — no user data is injected. */
 export function renderAuth(doc, mode) {
@@ -70,9 +71,8 @@ export function renderAuth(doc, mode) {
 }
 
 function timezoneField(doc) {
-  const zones = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : ['UTC'];
   const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const selectedZone = zones.includes(browserZone) ? browserZone : 'UTC';
+  const { zones, selected: selectedZone } = timezoneChoices(browserZone);
 
   return el(
     doc,

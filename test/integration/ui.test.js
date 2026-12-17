@@ -996,6 +996,24 @@ describe('profile', () => {
     assert.match(doc.getElementById('timezone-status').textContent, /сохранён/);
   });
 
+  it('keeps the stored time zone selected even when the browser list lacks it', async () => {
+    const api = createFakeApi({ user: { ...regularUser, timezone: 'Asia/Ho_Chi_Minh' } });
+    const { doc } = await openProfile({ api });
+
+    const select = doc.getElementById('timezone');
+    assert.equal(select.value, 'Asia/Ho_Chi_Minh');
+    assert.ok([...select.options].some((option) => option.value === 'Asia/Ho_Chi_Minh'));
+  });
+
+  it('always offers UTC in the time zone select', async () => {
+    const api = createFakeApi({ user: { ...regularUser, timezone: 'UTC' } });
+    const { doc } = await openProfile({ api });
+
+    const select = doc.getElementById('timezone');
+    assert.equal(select.value, 'UTC');
+    assert.ok([...select.options].some((option) => option.value === 'UTC'));
+  });
+
   it('adds a visibility toggle to every password field in settings', async () => {
     const api = createFakeApi();
     const { doc } = await openProfile({ api });

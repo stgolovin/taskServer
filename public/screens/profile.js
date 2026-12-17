@@ -1,6 +1,7 @@
 import { el } from '../lib/dom.js';
 import { enhancePasswordFields } from '../lib/password-field.js';
 import { currentSubscription, isIos, isStandalone, pushSupport, urlBase64ToUint8Array } from '../lib/push.js';
+import { timezoneChoices } from '../lib/timezones.js';
 import { isUnauthorized, toUiError } from '../lib/ui-error.js';
 
 const UNSUPPORTED_TEXT = 'Этот браузер не поддерживает push-уведомления.';
@@ -50,13 +51,10 @@ export function createProfileScreen({
   enhancePasswordFields(doc.getElementById('password-form'));
 
   function populateTimezones(selected) {
-    const zones =
-      typeof Intl.supportedValuesOf === 'function'
-        ? Intl.supportedValuesOf('timeZone')
-        : ['UTC', 'Asia/Saigon', 'Europe/Berlin'];
+    const { zones, selected: current } = timezoneChoices(selected);
     const select = doc.getElementById('timezone');
     select.replaceChildren(...zones.map((zone) => el(doc, 'option', { value: zone, text: zone })));
-    select.value = zones.includes(selected) ? selected : 'UTC';
+    select.value = current;
   }
 
   function hideNotifications() {
